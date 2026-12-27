@@ -57,13 +57,16 @@ This table reflects the final project state after phases 1–6.
 5. Synthetic valid/bad fixtures, 273 tests, full-dataset acceptance, demo script, design note, quality report and AI log.
 6. Optional bonuses: `--shift-dates` deterministic date shifting (research answer invariant) and
    `GET /api/v1/quality/report` self-auditing quality report.
+7. Phase 7 hardening: per-client query rate limit (`MCDP_RATE_LIMIT_PER_MINUTE`, HTTP 429 +
+   `rate_limited` audit, hashed ephemeral client key) and GitHub Actions CI workflow.
 
 ## Remaining follow-ups (not required for core acceptance)
 
 - If a strict sub-30 s full ingest is required, stage the large observations CSV via DuckDB
   `read_csv(..., all_varchar=true)` into a temp table and drop it before commit (Python CSV
   streaming currently takes ~41 s with the Appender bulk path).
-- Production hardening beyond the demo: rate limiting, complementary-query suppression,
-  rounding/noise and manual audit review are documented in [[DESIGN]] but not coded.
+- Production hardening beyond the demo: per-client rate limiting is now coded (Phase 7);
+  complementary-query suppression, pre-execution narrow-selector rejection, rounding/noise and
+  manual audit review remain documented in [[DESIGN]] but not coded.
 - `.skel.json` file/symbol hashes still reflect the initial scaffold; regenerate with the
   external skel tool if that dev aid is used again.

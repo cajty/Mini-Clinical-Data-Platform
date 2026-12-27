@@ -160,20 +160,28 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
 - `GET /api/v1/ingest/report`: last ingest metadata, accepted table counts, issues per rule.
 - `GET /api/v1/quality/report` (bonus): ingest rule counts + query audit totals, refusal counts
   by cause and counts per action — counts only.
+- Rate-limited requests: aggregate/research over `MCDP_RATE_LIMIT_PER_MINUTE` return HTTP 429
+  and are audited as `denied` with cause `rate_limited`.
 - **Enforced now:** global minimum cell (`MCDP_MIN_GROUP_SIZE`, default 10); any cell below
   threshold refuses the whole query (no partial rows/counts); count 10 allowed, 9 and 0 refused
   for research; empty aggregate result allowed; whitelist validation denials audited; every
   aggregate/research decision writes `query_audit` before returning (fail-closed); `details`
   carries only `endpoint`, `group_by`, `filter_keys`, `min_group_size` — no filter values,
-  counts, raw identifiers or free text.
-- **Residual risk (documented, not coded):** per-query minimum cells alone do not prevent
-  differencing/complementary queries (two allowed overlapping queries can subtract to a small
-  group), repeated probing, or inference from presence/absence. Written mitigations for a
-  production deployment: global minimum applied uniformly; immutable audit trail for manual
-  review; per-client rate limit/budget; reject overly narrow selectors before execution;
+  counts, raw identifiers or free text. Phase 7 adds a per-client sliding-window query budget
+  (`MCDP_RATE_LIMIT_PER_MINUTE`, default 60) for aggregate and research routes: over-budget
+  requests get HTTP 429 `{"error":"rate_limited","reason":"client query rate limit exceeded"}`
+  and a fail-closed audit row (`result=denied`, `cause=rate_limited`) with no client address
+  stored. The limiter keys clients by a short SHA-256 hash held only in process memory (single
+  API worker, reset on restart).
+- **Residual risk (documented, not coded):** per-query minimum cells (and a per-client rate
+  budget) reduce but do not eliminate differencing/complementary queries (two allowed
+  overlapping queries can subtract to a small group), adaptive probing across clients/restarts,
+  or inference from presence/absence. Written mitigations for a production deployment:
+  global minimum applied uniformly; immutable audit trail for manual review; per-client
+  rate limit/budget (now coded, in-memory); reject overly narrow selectors before execution;
   suppress complementary small cells across query history; consider bounded rounding/noise;
-  periodic manual audit review. Rate limiting, complementary-query suppression, rounding and
-  noise are **not implemented** in this demo.
+  periodic manual audit review. Complementary-query suppression, pre-execution narrow-selector
+  rejection, rounding and noise are **not implemented** in this demo.
 
 ## Bonuses
 
@@ -191,8 +199,11 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
 - Full-dataset privacy scan: sampled 529 raw identifiers/PHI/encounter/payer values from source
   CSVs; 0 matches across all 7 DuckDB tables (1.8M+ rows), all API responses, schema column
   scan, and demo logs.
-- `./scripts/quality.sh` passed at final Phase 6 gate; see [[CODE_QUALITY]] for versions and
+- `./scripts/quality.sh` passed at final Phase 7 gate; see [[CODE_QUALITY]] for versions and
   per-phase history. Docker Compose config validated; image built and smoke-tested
   (`/health` 200, small-fixture research refusal 403 with `query_audit` write).
-- 273 tests cover ingestion, normalization, privacy, query semantics, refusal/audit,
-  concurrency/locks, API safety, date shifting, and red-team malformed/injection inputs.
+- GitHub Actions workflow `.github/workflows/quality.yml` added for CI quality gate + synthetic
+  ingestion smoke tests (Python 3.12).
+- 289 tests cover ingestion, normalization, privacy, query semantics, refusal/audit,
+  rate limiting, concurrency/locks, API safety, date shifting, and red-team
+  malformed/injection inputs.

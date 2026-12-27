@@ -13,6 +13,7 @@ ENV_NAMES = (
     "MCDP_DB_PATH",
     "MCDP_HMAC_KEY",
     "MCDP_MIN_GROUP_SIZE",
+    "MCDP_RATE_LIMIT_PER_MINUTE",
 )
 
 
@@ -21,6 +22,7 @@ def test_reads_exact_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MCDP_DB_PATH", "/tmp/custom-clinical.duckdb")
     monkeypatch.setenv("MCDP_HMAC_KEY", "test-only-key")
     monkeypatch.setenv("MCDP_MIN_GROUP_SIZE", "12")
+    monkeypatch.setenv("MCDP_RATE_LIMIT_PER_MINUTE", "7")
 
     settings = Settings.from_env()
 
@@ -28,6 +30,7 @@ def test_reads_exact_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.db_path == Path("/tmp/custom-clinical.duckdb")
     assert settings.hmac_key == "test-only-key"
     assert settings.min_group_size == 12
+    assert settings.rate_limit_per_minute == 7
     assert not hasattr(settings, "db_dsn")
     assert not hasattr(settings, "db_host")
 
@@ -42,6 +45,7 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.db_path == Path("data/mcdp.duckdb")
     assert settings.hmac_key == ""
     assert settings.min_group_size == 10
+    assert settings.rate_limit_per_minute == 60
 
 
 def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,6 +64,7 @@ def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
         {"public_port": 0},
         {"public_port": 65536},
         {"min_group_size": 0},
+        {"rate_limit_per_minute": 0},
         {"db_path": Path("   ")},
     ],
 )

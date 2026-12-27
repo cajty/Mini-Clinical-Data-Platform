@@ -663,6 +663,31 @@ Tasks:
      gate; document as own feature.
 6. Final quality gate and requirement checklist (section 6).
 
+### Phase 7 — Post-plan hardening: client rate limit + CI (added after Phase 6)
+
+Goal: start converting documented production mitigations into code without changing the
+core research answer or privacy guarantees.
+
+Tasks:
+1. **Per-client query rate limit.** Add `MCDP_RATE_LIMIT_PER_MINUTE` (default 60) to settings,
+   `.env.example` and `privacy/rate_limit.py` (thread-safe sliding window, ephemeral hashed
+   client key, no raw address stored/logged). Apply to aggregate and research routes;
+   over-budget requests get HTTP 429 `{"error":"rate_limited","reason":"client query rate limit
+   exceeded"}` and a fail-closed `query_audit` row (`result=denied`, `cause=rate_limited`,
+   whitelisted endpoint/minimum metadata only). In-memory single-worker state; document limits.
+2. **CI workflow.** Add `.github/workflows/quality.yml` running the full quality gate plus
+   synthetic valid/bad ingestion smoke tests on Python 3.12.
+3. **Docs/tests.** Unit + route tests for limiter windows/pruning/429/audit, updated DESIGN
+   query-inference section (rate limit now coded; complementary suppression/rounding/noise/
+   manual review remain documented only), README env/API/CI, CODE_QUALITY gate row, AI_LOG.
+
+Quality gate: pytest (new rate-limit + config tests), pylint 0 `R0801`, radon all A (max 5),
+vulture 80 clean, import-linter 6 kept.
+
+Exit: quality gate green; rate-limit refusal path tested with no client address persisted;
+CI workflow added. Remaining follow-ups: sub-30 s observation staging, complementary-query
+suppression, rounding/noise, manual audit review, skel hash regeneration.
+
 ## 6. Requirement traceability and acceptance
 
 | Requirement | Phase(s) | Proof |

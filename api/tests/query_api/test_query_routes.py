@@ -18,9 +18,16 @@ from app.query_api import router as query_router
 KEY = "test-query-key"
 
 
-def _client(db_path: Path, min_group_size: int = 10) -> TestClient:
+def _client(
+    db_path: Path, min_group_size: int = 10, rate_limit_per_minute: int = 60
+) -> TestClient:
     app = create_app(
-        Settings(db_path=db_path, hmac_key=KEY, min_group_size=min_group_size)
+        Settings(
+            db_path=db_path,
+            hmac_key=KEY,
+            min_group_size=min_group_size,
+            rate_limit_per_minute=rate_limit_per_minute,
+        )
     )
     return TestClient(app)
 
@@ -356,3 +363,37 @@ def test_quality_report_summarizes_ingest_and_query_decisions(rich_db: Path) -> 
     assert "44054006" not in response.text
     assert "BAD-SECRET-VALUE" not in response.text
     assert "QRY-PAT-" not in response.text
+
+
+def test_query_rate_limit_returns_429_and_audits_without_client_address(
+    rich_db: Path,
+) -> None:
+    with _client(rich_db, rate_limit_per_minute=2) as client:
+        first = client.get("/api/v1/queries/metformin-hba1c")
+        second = client.get("/api/v1/queries/metformin-hba1c")
+        limited_research = client.get("/api/v1/queries/metformin-hba1c")
+        limited_aggregate = client.post(
+            "/api/v1/queries/aggregate",
+            json={"group_by": "diagnosis", "filters": {"code": "44054006"}},
+        )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    for response in (limited_research, limited_aggregate):
+        assert response.status_code == 429
+        assert response.json() == {
+            "error": "rate_limited",
+            "reason": "client query rate limit exceeded",
+        }
+        assert "12" not in response.text
+        assert "10" not in response.text
+
+    rows = _audit_rows(rich_db)
+    assert rows[0][0:3] == ("metformin_hba1c_query", "allowed", None)
+    assert rows[1][0:3] == ("metformin_hba1c_query", "allowed", None)
+    assert rows[2][0:3] == ("metformin_hba1c_query", "denied", "rate_limited")
+    assert rows[3][0:3] == ("aggregate_query", "denied", "rate_limited")
+    for row in rows[2:]:
+        details = _details(row[3])
+        assert set(details) == {"endpoint", "min_group_size"}
+        assert "testclient" not in json.dumps(details).lower()

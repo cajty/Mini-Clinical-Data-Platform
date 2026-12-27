@@ -74,9 +74,10 @@ rebuild). Direct CLI use requires `--reset` if the target DB already exists. Opt
 | `./scripts/setup-dev.sh` | Create `.venv` and install locked dependencies |
 
 Useful env vars (`.env` is loaded by the scripts): `MCDP_PUBLIC_PORT=18080`,
-`MCDP_DB_PATH=data/mcdp.duckdb`, `MCDP_HMAC_KEY=<local secret>`, `MCDP_MIN_GROUP_SIZE=10`.
-`MCDP_HMAC_KEY` is required by the pipeline; it is never accepted as a CLI argument or printed.
-For `demo.sh`, `MCDP_DEMO_PORT` overrides the demo API port (default `18081`).
+`MCDP_DB_PATH=data/mcdp.duckdb`, `MCDP_HMAC_KEY=<local secret>`, `MCDP_MIN_GROUP_SIZE=10`,
+`MCDP_RATE_LIMIT_PER_MINUTE=60`. `MCDP_HMAC_KEY` is required by the pipeline; it is never
+accepted as a CLI argument or printed. For `demo.sh`, `MCDP_DEMO_PORT` overrides the demo API
+port (default `18081`).
 
 ## API
 
@@ -100,7 +101,11 @@ Aggregate filters:
 
 A refusal contains no count, no rows and no threshold number; the refused decision is audited
 with cause `k_anonymity`. Request validation errors return a static 422 body and never echo raw
-input values. See `docs/DESIGN.md` for query-inference risks and written mitigations.
+input values. Aggregate and research endpoints share an in-memory per-client sliding-window
+budget (`MCDP_RATE_LIMIT_PER_MINUTE`, default 60 in a single API worker); over-budget requests
+return HTTP 429 `{"error":"rate_limited","reason":"client query rate limit exceeded"}` and are
+audited with cause `rate_limited` (client key is an ephemeral hash; no raw address stored).
+See `docs/DESIGN.md` for query-inference risks and the remaining documented mitigations.
 
 ## Rules and privacy (summary)
 
@@ -132,6 +137,8 @@ evidence are in `docs/DESIGN.md`. See `docs/PRODUCT_REQUIREMENTS.md` for require
 Runs pytest, pylint (`.pylintrc`: `duplicate-code`), radon cyclomatic complexity (max ≤ 10
 enforced; target 0 B), vulture (gate at confidence 80; phase review at 60), and import-linter
 (`.importlinter` forbidden contracts). Latest metrics and per-phase history: `docs/CODE_QUALITY.md`.
+CI workflow `.github/workflows/quality.yml` runs the same gate plus synthetic valid/bad
+ingestion smoke tests on Python 3.12.
 
 ## Docker (API only)
 

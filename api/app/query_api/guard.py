@@ -36,3 +36,19 @@ def guard_counts(
         cause=None,
         details=details,
     )
+
+
+def audit_rate_limited(
+    db_path: Path,
+    action: str,
+    endpoint: str,
+    min_group_size: int,
+) -> None:
+    """Audit a client-budget refusal without storing client address or request values."""
+    record_query_audit(
+        db_path,
+        action,
+        "denied",
+        cause="rate_limited",
+        details={"endpoint": endpoint, "min_group_size": min_group_size},
+    )

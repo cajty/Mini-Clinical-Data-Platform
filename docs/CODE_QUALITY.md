@@ -20,7 +20,7 @@ related:
 Fill this report after each quality run. Do **not** copy HK2026 numbers.
 
 - Date : 2026-12-27
-- Scope : `api/app` — final, through Phase 6 (foundation, normalization, privacy, ingestion, query API, bonuses)
+- Scope : `api/app` — final, through Phase 7 (foundation, normalization, privacy, ingestion, query API, bonuses, hardening)
 - Tools : pylint (`.pylintrc`: `duplicate-code`), radon, vulture, import-linter (`.importlinter`)
 - Command : `./scripts/quality.sh`
 
@@ -34,7 +34,8 @@ Fill this report after each quality run. Do **not** copy HK2026 numbers.
 | 2026-12-27 | 3 — privacy | 185 passed | 10.00/10, 0 `R0801` | 81 blocks (+2 closures), max 5, avg 2.33 (A), A:81 B:0 | 80: 0 hits; 60 review: 24 triaged | 6 kept, 0 broken |
 | 2026-12-27 | 4 — ingestion | 209 passed | 10.00/10, 0 `R0801` | 140 blocks (+2 closures), max 5, avg 2.37 (A), A:140 B:0 | 80: 0 hits; 60 review: 10 triaged | 6 kept, 0 broken |
 | 2026-12-27 | 5 — query API | 259 passed | 10.00/10, 0 `R0801` | 180 blocks (+3 closures), max 5, avg 2.34 (A), A:180 B:0 | 80: 0 hits; 60 review: 14 triaged | 6 kept, 0 broken |
-| 2026-12-27 | 6 — acceptance + bonuses (final) | **273 passed** | **10.00/10, 0 `R0801`** | **190 blocks (+3 closures), max 5, avg 2.32 (A), A:190 B:0** | **80: 0 hits; 60 review: 17 triaged** | **6 kept, 0 broken** (37 files, 52 deps) |
+| 2026-12-27 | 6 — acceptance + bonuses | 273 passed | 10.00/10, 0 `R0801` | 190 blocks (+3 closures), max 5, avg 2.32 (A), A:190 B:0 | 80: 0 hits; 60 review: 17 triaged | 6 kept, 0 broken (37 files, 52 deps) |
+| 2026-12-27 | 7 — hardening: rate limit + CI (final) | **289 passed** | **10.00/10, 0 `R0801`** | **200 blocks (+3 closures), max 5, avg 2.39 (A), A:200 B:0** | **80: 0 hits; 60 review: 17 triaged** | **6 kept, 0 broken** (38 files, 54 deps) |
 
 The Phase 0 row records the scaffold state that was replaced in Phase 1; Phase 1 is the first
 run with the target DuckDB architecture and the full quality gate.
@@ -71,14 +72,16 @@ PYTHONPATH=api .venv/bin/lint-imports --no-logo
 
 ## radon — cyclomatic complexity
 
-- Blocks analyzed : 190 top-level blocks across `api/app` (+3 closures checked by the gate)
-- Average : 2.32 (A)
-- Distribution : A 190 · B 0 · C 0 · D 0 · E 0 · F 0
+- Blocks analyzed : 200 top-level blocks across `api/app` (+3 closures checked by the gate)
+- Average : 2.39 (A)
+- Distribution : A 200 · B 0 · C 0 · D 0 · E 0 · F 0
 - Max complexity : 5
 - Remaining B blocks : none (target 0 B met)
-- Fixes in Phases 4–6 : `privacy.phi.strip_phi` and `ingestion.cli.main` (Phase 4),
+- Fixes in Phases 4–7 : `privacy.phi.strip_phi` and `ingestion.cli.main` (Phase 4),
   `query_api.aggregate._validate_range` (Phase 5), `privacy.date_shift.date_offset` and
-  `query_api.repo.fetch_query_audit_summary` (Phase 6) all split/table-driven back to A.
+  `query_api.repo.fetch_query_audit_summary` (Phase 6), and
+  `privacy.rate_limit.ClientRateLimiter.__init__` (Phase 7, split `_require_limit` /
+  `_require_window`) were all reduced back to A.
 - Gate hardening : `quality.sh` parses `radon cc -j` and fails on any block (including
   closures) > 10; the CLI alone only prints a report.
 
@@ -127,6 +130,8 @@ PYTHONPATH=api .venv/bin/lint-imports --no-logo
   predicates instead of importing normalization rules).
 - Phase 6 check : `privacy/date_shift.py` is pure stdlib; ingestion imports it via `privacy`;
   quality-report endpoint composes existing query_api repo helpers only.
+- Phase 7 check : `privacy/rate_limit.py` is pure stdlib; router imports it via `privacy`;
+  CI workflow is outside Python package boundaries.
 
 ## Phase 5–6 implementation and acceptance checks
 
@@ -149,6 +154,15 @@ PYTHONPATH=api .venv/bin/lint-imports --no-logo
   are unchanged (tested on unshifted vs shifted DBs). Default off.
 - **Quality report bonus.** `GET /api/v1/quality/report` returns ingest rule counts + query
   audit totals, refusals by cause and counts per action — counts only.
+- **Phase 7 rate limit.** Aggregate and research routes share an in-memory, thread-safe
+  sliding-window budget per hashed client key (`MCDP_RATE_LIMIT_PER_MINUTE`, default 60;
+  single API worker; reset on restart). Over-budget requests return HTTP 429
+  `{"error":"rate_limited","reason":"client query rate limit exceeded"}` and a fail-closed
+  `query_audit` row (`result=denied`, `cause=rate_limited`, endpoint/minimum metadata only;
+  no raw client address stored or logged). Unit tests cover window recovery, stale-key pruning
+  and validation; route test covers 429 body and audit rows.
+- **Phase 7 CI.** `.github/workflows/quality.yml` runs `./scripts/quality.sh` and synthetic
+  valid/bad ingestion smoke tests on Python 3.12.
 - **Demo.** `./scripts/demo.sh` passed end-to-end: full ingest report, API answer `66`,
   synthetic bad-input report with every rule, small-fixture privacy refusal HTTP 403.
 - **Full privacy scan.** 529 sampled raw identifiers/PHI/encounter/payer values from source
@@ -170,7 +184,7 @@ PYTHONPATH=api .venv/bin/lint-imports --no-logo
   `normalization/`; 112 registered numeric LOINC canonical units (including 5 documented
   mixed-unit choices) live in one table; audit metadata has one whitelist validator; query
   refusal/audit has one shared guard.
-- Complexity : every block through Phase 6 is grade A (max 5), small enough to test.
+- Complexity : every block through Phase 7 is grade A (max 5), small enough to test.
 - Dead code : high-confidence scan clean; the 80% gate hides some unused functions, so the
   60% review is run each phase and its hits are explicitly triaged.
 - Layers : `main` is a thin shell; app lifecycle/error wiring lives in `query_api.router`;
