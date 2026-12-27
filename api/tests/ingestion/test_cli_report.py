@@ -9,6 +9,8 @@ import pytest
 from app.core.db import connect_read_only
 from app.ingestion import cli, report
 from app.ingestion.pipeline import run_pipeline
+from app.privacy import pseudonym
+from app.privacy.date_shift import date_offset
 
 KEY = "test-ingestion-key"
 
@@ -19,16 +21,6 @@ def _count(db_path: Path) -> int:
         return int(conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0])
     finally:
         conn.close()
-
-
-def test_count_by_rule() -> None:
-    issues = [
-        {"rule": "unit_mismatch"},
-        {"rule": "duplicate_row"},
-        {"rule": "unit_mismatch"},
-    ]
-    assert report.count_by_rule(issues) == {"unit_mismatch": 2, "duplicate_row": 1}
-    assert report.count_by_rule([]) == {}
 
 
 def test_format_ingest_report_contains_only_counts(
@@ -125,3 +117,27 @@ def test_cli_unexpected_error_does_not_echo_raw_text(
     assert captured.err == "pipeline failed: unexpected error\n"
     assert "RAW-PAT-001" not in captured.err
     assert "RAW-PAT-001" not in captured.out
+
+
+def test_cli_shift_dates_flag_rewrites_dates(
+    valid_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import date, timedelta
+
+    monkeypatch.setenv("MCDP_HMAC_KEY", KEY)
+    db_path = tmp_path / "shifted.duckdb"
+    code = cli.main(
+        ["--data", str(valid_dir), "--db-path", str(db_path), "--reset", "--shift-dates"]
+    )
+    capsys.readouterr()
+    assert code == 0
+
+    p1 = pseudonym.patient_pseudo(KEY, "RAW-PAT-001")
+    conn = connect_read_only(db_path)
+    try:
+        birth = conn.execute(
+            "SELECT birth_date FROM patients WHERE patient_pseudo = ?", [p1]
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert birth == date(1980, 1, 1) + timedelta(days=date_offset(p1))

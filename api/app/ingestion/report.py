@@ -2,18 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
 from app.normalization.registry import rule_codes, rule_descriptions
-
-
-def count_by_rule(issues: Sequence[Mapping[str, object]]) -> dict[str, int]:
-    """Aggregate issue counts per rule from structured issue records."""
-    counts: dict[str, int] = {}
-    for issue in issues:
-        rule = str(issue.get("rule", ""))
-        counts[rule] = counts.get(rule, 0) + 1
-    return counts
 
 
 def _mapping(value: object) -> Mapping[str, object]:

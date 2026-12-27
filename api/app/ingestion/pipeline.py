@@ -18,7 +18,7 @@ from app.ingestion.reader import (
     iter_csv_rows,
 )
 from app.normalization.blanks import is_blank, missing_required
-from app.normalization.dates import parse_event_date
+from app.normalization.dates import parse_event_date, shift_date
 from app.normalization.drugs import is_metformin, normalize_drug_name
 from app.normalization.duplicates import is_duplicate, row_fingerprint
 from app.normalization.patient_ref import is_known_patient
@@ -34,6 +34,7 @@ from app.normalization.registry import (
     rule_codes,
 )
 from app.normalization.units import canonical_unit, parse_numeric, unit_accepted
+from app.privacy.date_shift import date_offset
 from app.privacy.phi import scan_for_phi, strip_phi
 from app.privacy.row_hash import row_reference
 
@@ -58,6 +59,12 @@ _REQUIRED_COLUMNS: dict[str, tuple[str, ...]] = {
     "conditions.csv": _CONDITION_REQUIRED,
     "medications.csv": _MEDICATION_REQUIRED,
     "observations.csv": _OBSERVATION_REQUIRED,
+}
+_DATE_FIELDS: dict[str, tuple[str, ...]] = {
+    "patients.csv": ("birth_date", "death_date"),
+    "conditions.csv": ("start_date", "stop_date"),
+    "medications.csv": ("start_date", "stop_date"),
+    "observations.csv": ("obs_date",),
 }
 
 
@@ -265,6 +272,7 @@ class _FileIngestor:
         hmac_key: str,
         known_patients: set[str],
         counters: _IngestCounters,
+        shift_dates: bool = False,
     ) -> None:
         self._conn = conn
         self._source_file = source_file
@@ -275,6 +283,8 @@ class _FileIngestor:
         self._hmac_key = hmac_key
         self._known_patients = known_patients
         self._counters = counters
+        self._shift_dates = shift_dates
+        self._date_fields = _DATE_FIELDS[source_file]
         self._stats = counters.files[source_file]
         self._seen: set[str] = set()
         self._batch: list[dict[str, object]] = []
@@ -310,12 +320,15 @@ class _FileIngestor:
         self, row_number: int, row: dict[str, str]
     ) -> dict[str, object] | None:
         try:
-            return self._prepare_row(row, self._hmac_key, self._known_patients)
+            record = self._prepare_row(row, self._hmac_key, self._known_patients)
         except _RowRejected as exc:
             self._counters.add_issue(
                 self._source_file, row_number, exc.rule, exc.reason, action=exc.action
             )
             return None
+        if self._shift_dates:
+            return _shift_record_dates(record, self._date_fields)
+        return record
 
     def _is_duplicate(self, record: dict[str, object]) -> bool:
         key_row = (
@@ -338,6 +351,18 @@ class _FileIngestor:
         self._batch.clear()
 
 
+def _shift_record_dates(
+    record: Mapping[str, object], fields: Sequence[str]
+) -> dict[str, object]:
+    offset = date_offset(str(record["patient_pseudo"]))
+    shifted = dict(record)
+    for field in fields:
+        value = shifted.get(field)
+        if isinstance(value, date):
+            shifted[field] = shift_date(value, offset)
+    return shifted
+
+
 def _resolve_sources(data_dir: Path) -> dict[str, Path]:
     paths = {filename: csv_path(data_dir, filename) for filename in SOURCE_FILES}
     for filename, path in paths.items():
@@ -351,6 +376,7 @@ def _run_all_files(
     hmac_key: str,
     known_patients: set[str],
     counters: _IngestCounters,
+    shift_dates: bool = False,
 ) -> None:
     specs: tuple[
         tuple[str, Callable[..., dict[str, object]], Callable[..., int], Sequence[str] | None],
@@ -372,6 +398,7 @@ def _run_all_files(
             hmac_key=hmac_key,
             known_patients=known_patients,
             counters=counters,
+            shift_dates=shift_dates,
         ).run()
 
 
@@ -446,6 +473,7 @@ def run_pipeline(
     *,
     reset: bool = False,
     schema_dir: Path | None = None,
+    shift_dates: bool = False,
 ) -> dict[str, object]:
     """Validate, normalize, pseudonymize and atomically load all four CSVs."""
     if not isinstance(hmac_key, str) or not hmac_key.strip():
@@ -461,7 +489,14 @@ def run_pipeline(
                 counters = _IngestCounters()
                 known_patients: set[str] = set()
                 try:
-                    _run_all_files(conn, source_paths, hmac_key, known_patients, counters)
+                    _run_all_files(
+                        conn,
+                        source_paths,
+                        hmac_key,
+                        known_patients,
+                        counters,
+                        shift_dates=shift_dates,
+                    )
                 finally:
                     known_patients.clear()
                 report = counters.report()

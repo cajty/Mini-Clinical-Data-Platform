@@ -8,6 +8,7 @@ connection across threads.
 from __future__ import annotations
 
 import fcntl
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,6 +19,11 @@ from app.core.errors import DatabaseUnavailableError, ValidationError
 
 DEFAULT_MEMORY_LIMIT = "512MB"
 DEFAULT_THREADS = 2
+
+# In one process, DuckDB refuses to mix read-only and write connections with
+# different configurations. API repositories and the audit writer share this
+# reentrant lock so connection lifetimes never overlap across threads.
+DB_ACCESS_LOCK = threading.RLock()
 
 
 def _connection_config(memory_limit: str, threads: int) -> dict[str, object]:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -15,6 +15,8 @@ from app.core.errors import DatabaseUnavailableError, ValidationError
 from app.ingestion import pipeline
 from app.ingestion.pipeline import SOURCE_FILES, run_pipeline
 from app.privacy import pseudonym, row_hash
+from app.privacy.date_shift import date_offset
+from app.query_api.research import run_research
 
 KEY = "test-ingestion-key"
 
@@ -437,3 +439,102 @@ def test_load_schema_helper_applies_project_schema(tmp_path: Path) -> None:
         "001_ingest_and_query_audit.sql",
         "002_clinical.sql",
     ]
+
+
+def test_empty_data_folder_refused(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    target = tmp_path / "empty.duckdb"
+    with pytest.raises(ValidationError) as caught:
+        run_pipeline(empty, target, KEY, reset=True)
+    assert "missing source file" in caught.value.detail
+    assert not target.exists()
+
+
+def _fetch(db_path: Path, sql: str, params: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
+    conn = connect_read_only(db_path)
+    try:
+        return conn.execute(sql, list(params)).fetchall()
+    finally:
+        conn.close()
+
+
+def test_optional_date_shifting_preserves_intervals_and_research_answer(
+    valid_dir: Path, tmp_path: Path
+) -> None:
+    plain = tmp_path / "plain.duckdb"
+    shifted = tmp_path / "shifted.duckdb"
+    plain_report = run_pipeline(valid_dir, plain, KEY, reset=True)
+    shifted_report = run_pipeline(valid_dir, shifted, KEY, reset=True, shift_dates=True)
+    assert shifted_report == plain_report
+
+    p1 = pseudonym.patient_pseudo(KEY, "RAW-PAT-001")
+    p2 = pseudonym.patient_pseudo(KEY, "RAW-PAT-002")
+    off1 = date_offset(p1)
+    off2 = date_offset(p2)
+
+    plain_birth = _fetch(plain, "SELECT birth_date FROM patients WHERE patient_pseudo = ?", (p1,))[0][0]
+    shifted_birth = _fetch(shifted, "SELECT birth_date FROM patients WHERE patient_pseudo = ?", (p1,))[0][0]
+    assert shifted_birth == plain_birth + timedelta(days=off1)
+
+    plain_death = _fetch(plain, "SELECT death_date FROM patients WHERE patient_pseudo = ?", (p2,))[0][0]
+    shifted_death = _fetch(shifted, "SELECT death_date FROM patients WHERE patient_pseudo = ?", (p2,))[0][0]
+    assert shifted_death == plain_death + timedelta(days=off2)
+
+    for field, table, date_column in (
+        ("start_date", "conditions", "start_date"),
+        ("stop_date", "conditions", "stop_date"),
+    ):
+        plain_value = _fetch(
+            plain,
+            f"SELECT {date_column} FROM {table} WHERE patient_pseudo = ? AND start_date = ?",
+            (p2, date(2024, 2, 1)),
+        )[0][0]
+        shifted_value = _fetch(
+            shifted,
+            f"SELECT {date_column} FROM {table} WHERE patient_pseudo = ? AND start_date = ?",
+            (p2, date(2024, 2, 1) + timedelta(days=off2)),
+        )[0][0]
+        assert shifted_value == plain_value + timedelta(days=off2)
+
+    plain_cond = _fetch(
+        plain,
+        "SELECT start_date, stop_date FROM conditions WHERE patient_pseudo = ? AND code = '38341003'",
+        (p2,),
+    )[0]
+    shifted_cond = _fetch(
+        shifted,
+        "SELECT start_date, stop_date FROM conditions WHERE patient_pseudo = ? AND code = '38341003'",
+        (p2,),
+    )[0]
+    assert shifted_cond[0] == plain_cond[0] + timedelta(days=off2)
+    assert shifted_cond[1] == plain_cond[1] + timedelta(days=off2)
+    assert shifted_cond[1] - shifted_cond[0] == plain_cond[1] - plain_cond[0]
+
+    plain_med = _fetch(
+        plain,
+        "SELECT start_date, stop_date FROM medications WHERE patient_pseudo = ? AND rxnorm_code = '161'",
+        (p2,),
+    )[0]
+    shifted_med = _fetch(
+        shifted,
+        "SELECT start_date, stop_date FROM medications WHERE patient_pseudo = ? AND rxnorm_code = '161'",
+        (p2,),
+    )[0]
+    assert shifted_med[0] == plain_med[0] + timedelta(days=off2)
+    assert shifted_med[1] == plain_med[1] + timedelta(days=off2)
+    assert shifted_med[1] - shifted_med[0] == plain_med[1] - plain_med[0]
+
+    plain_obs = _fetch(
+        plain,
+        "SELECT obs_date FROM observations WHERE patient_pseudo = ? AND loinc_code = '8462-4'",
+        (p2,),
+    )[0][0]
+    shifted_obs = _fetch(
+        shifted,
+        "SELECT obs_date FROM observations WHERE patient_pseudo = ? AND loinc_code = '8462-4'",
+        (p2,),
+    )[0][0]
+    assert shifted_obs == plain_obs + timedelta(days=off2)
+
+    assert run_research(plain, min_group_size=1) == run_research(shifted, min_group_size=1) == 1

@@ -16,12 +16,14 @@ Obsidian vault for project documentation. Vault root: `docs/`.
 
 - [[PRODUCT_REQUIREMENTS|Product requirements]] — scope, DuckDB decision, rules, architecture, API sketch.
 - [[PLAN|Implementation plan]] — phase-by-phase delivery by domain pillar, with quality gate at every phase.
-- [[CODE_QUALITY|Code quality report]] — pylint, radon, vulture, import-linter template. Fill after each `./scripts/quality.sh` run.
-- [[REUSE_MAP|Reuse map]] — what was reused from HK2026 and what changed; next steps for the challenge.
-- [[AI_LOG|AI log]] — declare AI tools used and what the team checked.
+- [[DESIGN|Design note]] — rules, limits, query-inference handling, rejected rows, concurrency, acceptance evidence.
+- [[CODE_QUALITY|Code quality report]] — pylint, radon, vulture, import-linter results and per-phase gate history.
+- [[REUSE_MAP|Reuse map]] — what was reused from HK2026, what changed, and remaining follow-ups.
+- [[AI_LOG|AI log]] — declare AI tools used and what was checked.
 
 ## Quick links
 
-- Project overview and build order: `README.md` at repo root.
+- Project overview and quick start: `README.md` at repo root.
+- End-to-end demo: `./scripts/demo.sh`
 - Quality gate: `./scripts/quality.sh`
 - Dev setup: `./scripts/setup-dev.sh`

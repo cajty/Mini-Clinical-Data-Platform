@@ -30,6 +30,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="explicitly allow replacing an existing target database",
     )
+    parser.add_argument(
+        "--shift-dates",
+        action="store_true",
+        help="apply a deterministic bounded per-patient date shift (bonus)",
+    )
     return parser
 
 
@@ -47,6 +52,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, str]:
             db_path,
             settings.hmac_key,
             reset=args.reset,
+            shift_dates=args.shift_dates,
         )
     except AppError as exc:
         return 1, f"pipeline failed: {exc.detail}"

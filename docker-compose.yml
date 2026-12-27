@@ -5,6 +5,10 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
+    # The API needs write access to data/ for the lock file and query_audit WAL.
+    # Default matches appuser (10001); for a host bind mount set MCDP_UID/MCDP_GID
+    # to your host ids, e.g. MCDP_UID=$(id -u) MCDP_GID=$(id -g).
+    user: "${MCDP_UID:-10001}:${MCDP_GID:-10001}"
     environment:
       MCDP_PUBLIC_PORT: ${MCDP_PUBLIC_PORT:-18080}
       MCDP_DB_PATH: /srv/data/mcdp.duckdb

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import json
 import re
-import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import duckdb
 
-from app.core.db import connect_write, transaction
+from app.core.db import DB_ACCESS_LOCK, connect_write, transaction
 from app.core.errors import DatabaseUnavailableError, ValidationError
 
 _RESULTS = frozenset({"allowed", "denied"})
@@ -21,7 +20,6 @@ _ENDPOINT_RE = re.compile(r"^/[A-Za-z0-9_./-]{1,63}$")
 _GROUP_BY_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 _FILTER_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 _DETAIL_KEYS = frozenset({"endpoint", "group_by", "filter_keys", "min_group_size"})
-_AUDIT_WRITE_LOCK = threading.Lock()
 
 
 def _require_pattern(value: object, pattern: re.Pattern[str], label: str) -> str:
@@ -113,5 +111,5 @@ def record_query_audit(
     path = Path(db_path)
     if not path.is_file():
         raise DatabaseUnavailableError("database file is not available")
-    with _AUDIT_WRITE_LOCK:
+    with DB_ACCESS_LOCK:
         _insert_audit(path, safe_action, result, safe_cause, details_json)

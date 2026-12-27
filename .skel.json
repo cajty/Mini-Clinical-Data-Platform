@@ -40,17 +40,7 @@
     "api/app/privacy": [
       "api/app/core"
     ],
-    "api/app/core": [],
-    "api/app/routes": [
-      "api/app/services/gateway"
-    ],
-    "api/app/services/gateway": [
-      "api/app/services/hot_database",
-      "api/app/core"
-    ],
-    "api/app/services/hot_database": [
-      "api/app/core"
-    ]
+    "api/app/core": []
   },
   "files": {
     "api/app/config.py": {
@@ -989,7 +979,7 @@
     "query_api imports privacy and core only; ingestion imports normalization, privacy, and core",
     "Every rejected or removed row recorded in ingest_issues with rule + reason",
     "Any aggregate count below MCDP_MIN_GROUP_SIZE refused and logged in query_audit",
-    "One DuckDB writer process; API reads use read-only connections",
+    "One DuckDB writer process; API reads use read-only connections and serialized short audit writes",
     "No patient IDs, answers, or hardcoded paths; data folder is a CLI argument"
   ],
   "ignore": [
