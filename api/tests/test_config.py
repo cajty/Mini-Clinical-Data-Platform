@@ -1,0 +1,68 @@
+"""Settings read MCDP_* env names, validate bounds, and hide secrets."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.config import Settings
+
+ENV_NAMES = (
+    "MCDP_PUBLIC_PORT",
+    "MCDP_DB_PATH",
+    "MCDP_HMAC_KEY",
+    "MCDP_MIN_GROUP_SIZE",
+)
+
+
+def test_reads_exact_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MCDP_PUBLIC_PORT", "19000")
+    monkeypatch.setenv("MCDP_DB_PATH", "/tmp/custom-clinical.duckdb")
+    monkeypatch.setenv("MCDP_HMAC_KEY", "test-only-key")
+    monkeypatch.setenv("MCDP_MIN_GROUP_SIZE", "12")
+
+    settings = Settings.from_env()
+
+    assert settings.public_port == 19000
+    assert settings.db_path == Path("/tmp/custom-clinical.duckdb")
+    assert settings.hmac_key == "test-only-key"
+    assert settings.min_group_size == 12
+    assert not hasattr(settings, "db_dsn")
+    assert not hasattr(settings, "db_host")
+
+
+def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings.from_env()
+
+    assert settings.public_port == 18080
+    assert settings.db_path == Path("data/mcdp.duckdb")
+    assert settings.hmac_key == ""
+    assert settings.min_group_size == 10
+
+
+def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MCDP_HMAC_KEY", "super-secret-key")
+
+    settings = Settings.from_env()
+    text = repr(settings)
+
+    assert "super-secret-key" not in text
+    assert "hmac_key" in text
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"public_port": 0},
+        {"public_port": 65536},
+        {"min_group_size": 0},
+        {"db_path": Path("   ")},
+    ],
+)
+def test_invalid_settings_rejected(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        Settings(**kwargs)

@@ -1,0 +1,46 @@
+"""Read MCDP_* environment variables into settings; no hardcoded secrets."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+DEFAULT_DB_PATH = "data/mcdp.duckdb"
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default)
+
+
+def _env_int(name: str, default: int) -> int:
+    return int(os.environ.get(name, str(default)))
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Environment-driven settings. Secret fields are hidden from repr/logs."""
+
+    public_port: int = field(default_factory=lambda: _env_int("MCDP_PUBLIC_PORT", 18080))
+    db_path: Path = field(default_factory=lambda: Path(_env("MCDP_DB_PATH", DEFAULT_DB_PATH)))
+    hmac_key: str = field(default_factory=lambda: _env("MCDP_HMAC_KEY"), repr=False)
+    min_group_size: int = field(default_factory=lambda: _env_int("MCDP_MIN_GROUP_SIZE", 10))
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.public_port <= 65535:
+            raise ValueError("MCDP_PUBLIC_PORT must be between 1 and 65535")
+        if self.min_group_size < 1:
+            raise ValueError("MCDP_MIN_GROUP_SIZE must be at least 1")
+        if not str(self.db_path).strip():
+            raise ValueError("MCDP_DB_PATH must not be empty")
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        return cls()
+
+    def __repr__(self) -> str:
+        key = "[REDACTED]" if self.hmac_key else ""
+        return (
+            f"Settings(public_port={self.public_port!r}, db_path={self.db_path!r}, "
+            f"hmac_key={key!r}, min_group_size={self.min_group_size!r})"
+        )

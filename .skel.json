@@ -1,0 +1,999 @@
+{
+  "version": 1,
+  "name": "Mini-Clinical-Data-Platform",
+  "libraries": {
+    "api": [
+      "app",
+      "collections",
+      "contextlib",
+      "dataclasses",
+      "datetime",
+      "duckdb",
+      "fastapi",
+      "functools",
+      "hashlib",
+      "hmac",
+      "logging",
+      "os",
+      "pathlib",
+      "psycopg",
+      "psycopg_pool",
+      "pydantic",
+      "re",
+      "time",
+      "typing"
+    ]
+  },
+  "layers": {
+    "api/app/query_api": [
+      "api/app/privacy",
+      "api/app/core"
+    ],
+    "api/app/ingestion": [
+      "api/app/normalization",
+      "api/app/privacy",
+      "api/app/core"
+    ],
+    "api/app/normalization": [
+      "api/app/core"
+    ],
+    "api/app/privacy": [
+      "api/app/core"
+    ],
+    "api/app/core": [],
+    "api/app/routes": [
+      "api/app/services/gateway"
+    ],
+    "api/app/services/gateway": [
+      "api/app/services/hot_database",
+      "api/app/core"
+    ],
+    "api/app/services/hot_database": [
+      "api/app/core"
+    ]
+  },
+  "files": {
+    "api/app/config.py": {
+      "role": "Env-driven MCDP settings; secrets hidden from repr",
+      "symbols": [
+        {
+          "name": "Settings",
+          "kind": "class",
+          "signature": "class Settings",
+          "role": "",
+          "hash": "e316713e1c33cfca",
+          "locked": true
+        },
+        {
+          "name": "Settings.db_dsn",
+          "kind": "function",
+          "signature": "Settings.db_dsn(self) -> str",
+          "role": "",
+          "hash": "86be71e40919451c",
+          "locked": true
+        },
+        {
+          "name": "Settings.from_env",
+          "kind": "function",
+          "signature": "Settings.from_env(cls) -> \"Settings\"",
+          "role": "",
+          "hash": "ea6a9d284dff00c8",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/core/db.py": {
+      "role": "DuckDB connection/transaction helpers; read-only API, write lock for audit",
+      "symbols": [
+        {
+          "name": "create_pool",
+          "kind": "function",
+          "signature": "create_pool(dsn: str, min_size: int = 2, max_size: int = 10) -> AsyncConnectionPool",
+          "role": "",
+          "hash": "3700e7b9f13311c4",
+          "locked": true
+        },
+        {
+          "name": "open_pool",
+          "kind": "function",
+          "signature": "open_pool(pool: AsyncConnectionPool) -> None",
+          "role": "",
+          "hash": "7447e3267c8930cb",
+          "locked": true
+        },
+        {
+          "name": "close_pool",
+          "kind": "function",
+          "signature": "close_pool(pool: AsyncConnectionPool) -> None",
+          "role": "",
+          "hash": "65de67ce61209645",
+          "locked": true
+        },
+        {
+          "name": "fetch_one",
+          "kind": "function",
+          "signature": "fetch_one(pool: AsyncConnectionPool, query: str, params: Sequence[Any] | None = None, *, timeout: float = DEFAULT_TIMEOUT_S,) -> tuple[Any, ...] | None",
+          "role": "",
+          "hash": "acba66674eb2628a",
+          "locked": true
+        },
+        {
+          "name": "fetch_all",
+          "kind": "function",
+          "signature": "fetch_all(pool: AsyncConnectionPool, query: str, params: Sequence[Any] | None = None, *, timeout: float = DEFAULT_TIMEOUT_S,) -> list[tuple[Any, ...]]",
+          "role": "",
+          "hash": "ff55d5f041f1110c",
+          "locked": true
+        },
+        {
+          "name": "execute",
+          "kind": "function",
+          "signature": "execute(pool: AsyncConnectionPool, query: str, params: Sequence[Any] | None = None, *, timeout: float = DEFAULT_TIMEOUT_S,) -> int",
+          "role": "",
+          "hash": "26c62be6226e4bb4",
+          "locked": true
+        },
+        {
+          "name": "transaction",
+          "kind": "function",
+          "signature": "transaction(pool: AsyncConnectionPool, *, timeout: float = DEFAULT_TIMEOUT_S) -> AsyncIterator[AsyncConnection]",
+          "role": "",
+          "hash": "b10278d494ce86b1",
+          "locked": true
+        },
+        {
+          "name": "fetch_dict_one",
+          "kind": "function",
+          "signature": "fetch_dict_one(conn: AsyncConnection, query: str, params: Sequence[Any] | None = None,) -> dict[str, Any] | None",
+          "role": "",
+          "hash": "88b5506b20ad1d31",
+          "locked": true
+        },
+        {
+          "name": "fetch_dict_all",
+          "kind": "function",
+          "signature": "fetch_dict_all(conn: AsyncConnection, query: str, params: Sequence[Any] | None = None,) -> list[dict[str, Any]]",
+          "role": "",
+          "hash": "d5e8d9b87362d3cc",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/core/errors.py": {
+      "role": "AppError hierarchy + JSON error responses",
+      "symbols": [
+        {
+          "name": "AppError",
+          "kind": "class",
+          "signature": "class AppError(Exception)",
+          "role": "",
+          "hash": "8128c4b8a2f93efb",
+          "locked": true
+        },
+        {
+          "name": "ValidationError",
+          "kind": "class",
+          "signature": "class ValidationError(AppError)",
+          "role": "",
+          "hash": "a3287329a4f9710f",
+          "locked": true
+        },
+        {
+          "name": "NotFoundError",
+          "kind": "class",
+          "signature": "class NotFoundError(AppError)",
+          "role": "",
+          "hash": "f032a46f3a76be9f",
+          "locked": true
+        },
+        {
+          "name": "ForbiddenError",
+          "kind": "class",
+          "signature": "class ForbiddenError(AppError)",
+          "role": "",
+          "hash": "35fa0f1e64266f4e",
+          "locked": true
+        },
+        {
+          "name": "PrivacyRefusalError",
+          "kind": "class",
+          "signature": "class PrivacyRefusalError(AppError)",
+          "role": "",
+          "hash": "581a044c01cfa57c",
+          "locked": true
+        },
+        {
+          "name": "error_response",
+          "kind": "function",
+          "signature": "error_response(status_code: int, detail: str, *, cause: str | None = None, headers: dict[str, str] | None = None,) -> JSONResponse",
+          "role": "",
+          "hash": "33af28e3f77db03a",
+          "locked": true
+        },
+        {
+          "name": "app_error_response",
+          "kind": "function",
+          "signature": "app_error_response(exc: AppError) -> JSONResponse",
+          "role": "",
+          "hash": "967a23a9fcc7e323",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/core/logging.py": {
+      "role": "Structured logger with identifier/secret redaction",
+      "symbols": [
+        {
+          "name": "sanitize_for_log",
+          "kind": "function",
+          "signature": "sanitize_for_log(value: Any, *, key: str | None = None) -> Any",
+          "role": "",
+          "hash": "4aaa18ee31f4198e",
+          "locked": true
+        },
+        {
+          "name": "format_safe",
+          "kind": "function",
+          "signature": "format_safe(message: str, **fields: Any) -> str",
+          "role": "",
+          "hash": "482353091c67765c",
+          "locked": true
+        },
+        {
+          "name": "SafeLogger",
+          "kind": "class",
+          "signature": "class SafeLogger",
+          "role": "",
+          "hash": "caae858eab60c0ba",
+          "locked": true
+        },
+        {
+          "name": "SafeLogger.debug",
+          "kind": "function",
+          "signature": "SafeLogger.debug(self, message: str, **fields: Any) -> None",
+          "role": "",
+          "hash": "704a832bd3313a21",
+          "locked": true
+        },
+        {
+          "name": "SafeLogger.info",
+          "kind": "function",
+          "signature": "SafeLogger.info(self, message: str, **fields: Any) -> None",
+          "role": "",
+          "hash": "9175b04f429b3e74",
+          "locked": true
+        },
+        {
+          "name": "SafeLogger.warning",
+          "kind": "function",
+          "signature": "SafeLogger.warning(self, message: str, **fields: Any) -> None",
+          "role": "",
+          "hash": "4f06d356e45f06f5",
+          "locked": true
+        },
+        {
+          "name": "SafeLogger.error",
+          "kind": "function",
+          "signature": "SafeLogger.error(self, message: str, **fields: Any) -> None",
+          "role": "",
+          "hash": "974245a702bb4bff",
+          "locked": true
+        },
+        {
+          "name": "get_logger",
+          "kind": "function",
+          "signature": "get_logger(name: str) -> SafeLogger",
+          "role": "",
+          "hash": "9442cd7e2a683a48",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/core/rest.py": {
+      "role": "HTTP response helpers",
+      "symbols": [
+        {
+          "name": "not_implemented",
+          "kind": "function",
+          "signature": "not_implemented(part: str) -> JSONResponse",
+          "role": "",
+          "hash": "dddbb393001a421d",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/core/timeutil.py": {
+      "role": "UTC clock + ISO-8601 parsing helpers",
+      "symbols": [
+        {
+          "name": "now_utc",
+          "kind": "function",
+          "signature": "now_utc() -> datetime",
+          "role": "",
+          "hash": "ebcab45e737d2c3d",
+          "locked": true
+        },
+        {
+          "name": "isoformat_utc",
+          "kind": "function",
+          "signature": "isoformat_utc(value: datetime | None = None) -> str",
+          "role": "",
+          "hash": "2f033b43324fb42d",
+          "locked": true
+        },
+        {
+          "name": "parse_iso8601",
+          "kind": "function",
+          "signature": "parse_iso8601(value: str) -> datetime",
+          "role": "",
+          "hash": "f984aa995aeb32ce",
+          "locked": true
+        },
+        {
+          "name": "unix_now",
+          "kind": "function",
+          "signature": "unix_now() -> float",
+          "role": "",
+          "hash": "7d7f33e5fe3d30e5",
+          "locked": true
+        },
+        {
+          "name": "age_seconds",
+          "kind": "function",
+          "signature": "age_seconds(value: str | datetime, *, now: datetime | None = None) -> float",
+          "role": "",
+          "hash": "03a3db84d708a51a",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/ingestion/cli.py": {
+      "role": "Command-line entrypoint for the ingest pipeline",
+      "symbols": [
+        {
+          "name": "main",
+          "kind": "function",
+          "signature": "main(argv: Sequence[str] | None = None) -> int",
+          "role": "Parse CLI args and run pipeline",
+          "hash": "2ad28e0fe90970c7",
+          "locked": true,
+          "ensures": "returns process exit code"
+        }
+      ]
+    },
+    "api/app/ingestion/pipeline.py": {
+      "role": "Orchestrate schema creation and CSV ingestion",
+      "symbols": [
+        {
+          "name": "prepare_database",
+          "kind": "function",
+          "signature": "prepare_database(db_path: Path, schema_dir: Path, *, reset: bool = False) -> DuckDBPyConnection",
+          "role": "Open write DB, optionally reset, apply schema",
+          "hash": "d5fe9b126fef2ad2",
+          "locked": true,
+          "ensures": "fresh schema ready for load"
+        },
+        {
+          "name": "run_pipeline",
+          "kind": "function",
+          "signature": "run_pipeline(data_dir: Path, db_path: Path, hmac_key: str, *, reset: bool = False) -> dict[str, int]",
+          "role": "Run schema and ingest for all four CSVs",
+          "hash": "2cea3f988eb76dbb",
+          "locked": true,
+          "requires": "data_dir has the four expected CSV files",
+          "ensures": "returns rule counts; DB holds pseudonymized rows only"
+        }
+      ]
+    },
+    "api/app/ingestion/reader.py": {
+      "role": "Stream source CSVs with explicit headers and row numbers",
+      "symbols": [
+        {
+          "name": "csv_path",
+          "kind": "function",
+          "signature": "csv_path(data_dir: Path, filename: str) -> Path",
+          "role": "Locate one source CSV under the data dir",
+          "hash": "0352955c6c901d6a",
+          "locked": true,
+          "ensures": "returns existing path or raises ValidationError"
+        },
+        {
+          "name": "check_columns",
+          "kind": "function",
+          "signature": "check_columns(path: Path, required: Sequence[str]) -> None",
+          "role": "Verify CSV header contains required columns",
+          "hash": "2ab95b82a77c4f89",
+          "locked": true,
+          "ensures": "raises ValidationError naming missing columns"
+        },
+        {
+          "name": "iter_csv_rows",
+          "kind": "function",
+          "signature": "iter_csv_rows(path: Path) -> Iterator[tuple[int, dict[str, str]]]",
+          "role": "Stream CSV rows with 1-based row number",
+          "hash": "d97d0673790834b6",
+          "locked": true,
+          "ensures": "yields raw string dicts without type inference"
+        }
+      ]
+    },
+    "api/app/ingestion/repo.py": {
+      "role": "DuckDB writes for normalized tables and ingest issue ledger",
+      "symbols": [
+        {
+          "name": "load_schema",
+          "kind": "function",
+          "signature": "load_schema(conn: DuckDBPyConnection, schema_dir: Path) -> None",
+          "role": "Apply ordered DuckDB schema files",
+          "hash": "6cbbd9ac25fc2566",
+          "locked": true,
+          "requires": "schema files sorted by name",
+          "ensures": "tables exist or error raised"
+        },
+        {
+          "name": "insert_patients",
+          "kind": "function",
+          "signature": "insert_patients(conn: DuckDBPyConnection, rows: Sequence[Mapping[str, object]]) -> int",
+          "role": "Insert pseudonymized patients",
+          "hash": "805bad621bc6010d",
+          "locked": true,
+          "ensures": "returns inserted row count"
+        },
+        {
+          "name": "insert_conditions",
+          "kind": "function",
+          "signature": "insert_conditions(conn: DuckDBPyConnection, rows: Sequence[Mapping[str, object]]) -> int",
+          "role": "Insert normalized conditions",
+          "hash": "c071e76c098adf3b",
+          "locked": true,
+          "ensures": "returns inserted row count"
+        },
+        {
+          "name": "insert_medications",
+          "kind": "function",
+          "signature": "insert_medications(conn: DuckDBPyConnection, rows: Sequence[Mapping[str, object]]) -> int",
+          "role": "Insert normalized medications",
+          "hash": "09892d699c3a1026",
+          "locked": true,
+          "ensures": "returns inserted row count"
+        },
+        {
+          "name": "insert_observations",
+          "kind": "function",
+          "signature": "insert_observations(conn: DuckDBPyConnection, rows: Sequence[Mapping[str, object]]) -> int",
+          "role": "Insert normalized observations",
+          "hash": "d038dd467f945590",
+          "locked": true,
+          "ensures": "returns inserted row count"
+        },
+        {
+          "name": "record_issue",
+          "kind": "function",
+          "signature": "record_issue(conn: DuckDBPyConnection, source_file: str, row_number: int, rule: str, reason: str, action: str, row_ref: str) -> None",
+          "role": "Write one ingest issue row",
+          "hash": "af3eabab882b69d2",
+          "locked": true,
+          "ensures": "no raw identifiers stored"
+        },
+        {
+          "name": "record_issues",
+          "kind": "function",
+          "signature": "record_issues(conn: DuckDBPyConnection, issues: Sequence[Mapping[str, object]]) -> int",
+          "role": "Write batch of ingest issues",
+          "hash": "4f52cd549a75047e",
+          "locked": true,
+          "ensures": "returns number written"
+        }
+      ]
+    },
+    "api/app/ingestion/report.py": {
+      "role": "Summarize and format ingest issue counts",
+      "symbols": [
+        {
+          "name": "count_by_rule",
+          "kind": "function",
+          "signature": "count_by_rule(issues: Sequence[Mapping[str, object]]) -> dict[str, int]",
+          "role": "Aggregate issue counts per rule",
+          "hash": "1fa53d8f293464ed",
+          "locked": true,
+          "ensures": "counts only, no raw row values"
+        },
+        {
+          "name": "format_ingest_report",
+          "kind": "function",
+          "signature": "format_ingest_report(source_file: str, counts: Mapping[str, int]) -> str",
+          "role": "Format ingest counts for CLI output",
+          "hash": "aa81a9bc60614c09",
+          "locked": true,
+          "ensures": "plain text lines with rule counts"
+        }
+      ]
+    },
+    "api/app/main.py": {
+      "role": "FastAPI app assembly",
+      "symbols": [
+        {
+          "name": "create_app",
+          "kind": "function",
+          "signature": "create_app() -> FastAPI",
+          "role": "",
+          "hash": "c4bfbe487253443f",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/normalization/blanks.py": {
+      "role": "Pure blank-value and required-field rules",
+      "symbols": [
+        {
+          "name": "is_blank",
+          "kind": "function",
+          "signature": "is_blank(value: str | None) -> bool",
+          "role": "Test whitespace-only or missing value",
+          "hash": "1d6cac2b1465c135",
+          "locked": true
+        },
+        {
+          "name": "missing_required",
+          "kind": "function",
+          "signature": "missing_required(row: Mapping[str, str], required: Sequence[str]) -> list[str]",
+          "role": "Return missing required column names",
+          "hash": "f7b1ac8ba537e07e",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/normalization/dates.py": {
+      "role": "Pure date parsing, age, and date-shift rules",
+      "symbols": [
+        {
+          "name": "parse_event_date",
+          "kind": "function",
+          "signature": "parse_event_date(value: str) -> date | None",
+          "role": "Parse date-only or ISO timestamp to UTC date",
+          "hash": "89a564712c49fd7e",
+          "locked": true,
+          "ensures": "None for blank or impossible values"
+        },
+        {
+          "name": "age_on",
+          "kind": "function",
+          "signature": "age_on(birth_date: date, day: date) -> int",
+          "role": "Compute completed years between dates",
+          "hash": "a6be21bb50db8894",
+          "locked": true,
+          "requires": "birth_date is not after day"
+        },
+        {
+          "name": "shift_date",
+          "kind": "function",
+          "signature": "shift_date(value: date, offset_days: int) -> date",
+          "role": "Shift date by fixed day offset",
+          "hash": "202349a3948030d3",
+          "locked": true,
+          "ensures": "preserves relative intervals"
+        }
+      ]
+    },
+    "api/app/normalization/drugs.py": {
+      "role": "Pure drug-name normalization and metformin detection",
+      "symbols": [
+        {
+          "name": "normalize_drug_name",
+          "kind": "function",
+          "signature": "normalize_drug_name(value: str) -> str",
+          "role": "Trim lowercase and collapse whitespace",
+          "hash": "70432252bc6d4050",
+          "locked": true,
+          "ensures": "single-spaced lowercase text"
+        },
+        {
+          "name": "is_metformin",
+          "kind": "function",
+          "signature": "is_metformin(drug_name: str) -> bool",
+          "role": "Detect metformin token in normalized name",
+          "hash": "c6f9183bceeb9cc6",
+          "locked": true,
+          "requires": "drug_name already normalized"
+        }
+      ]
+    },
+    "api/app/normalization/duplicates.py": {
+      "role": "Pure exact-duplicate fingerprinting",
+      "symbols": [
+        {
+          "name": "row_fingerprint",
+          "kind": "function",
+          "signature": "row_fingerprint(row: Mapping[str, str]) -> str",
+          "role": "Hash normalized row for exact dedupe",
+          "hash": "f566c63eb80ebdf9",
+          "locked": true,
+          "ensures": "stable SHA-256 hex digest"
+        },
+        {
+          "name": "is_duplicate",
+          "kind": "function",
+          "signature": "is_duplicate(seen: set[str], fingerprint: str) -> bool",
+          "role": "Record and test duplicate fingerprint",
+          "hash": "fd367460928a562e",
+          "locked": true,
+          "requires": "seen set reused across one file",
+          "ensures": "True when fingerprint already seen"
+        }
+      ]
+    },
+    "api/app/normalization/patient_ref.py": {
+      "role": "Pure known-patient reference check",
+      "symbols": [
+        {
+          "name": "is_known_patient",
+          "kind": "function",
+          "signature": "is_known_patient(patient_ref: str, known_patients: set[str]) -> bool",
+          "role": "Check patient reference exists in known set",
+          "hash": "9f3d69fdc725343f",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/normalization/registry.py": {
+      "role": "Canonical rule codes and shared issue factory",
+      "symbols": [
+        {
+          "name": "rule_codes",
+          "kind": "function",
+          "signature": "rule_codes() -> tuple[str, ...]",
+          "role": "List canonical rule codes",
+          "hash": "cd637e1b4d565ed9",
+          "locked": true,
+          "ensures": "stable order tuple"
+        },
+        {
+          "name": "make_issue",
+          "kind": "function",
+          "signature": "make_issue(source_file: str, row_number: int, rule: str, reason: str, action: str = \"rejected\") -> dict[str, object]",
+          "role": "Build one structured issue record",
+          "hash": "734d875ee568c9c8",
+          "locked": true,
+          "ensures": "no raw field values included"
+        }
+      ]
+    },
+    "api/app/normalization/units.py": {
+      "role": "Pure lab unit and numeric value rules",
+      "symbols": [
+        {
+          "name": "canonical_unit",
+          "kind": "function",
+          "signature": "canonical_unit(loinc_code: str) -> str | None",
+          "role": "Return canonical unit for LOINC code",
+          "hash": "907c5acf93235c0d",
+          "locked": true,
+          "ensures": "None for unregistered code"
+        },
+        {
+          "name": "unit_accepted",
+          "kind": "function",
+          "signature": "unit_accepted(loinc_code: str, unit: str) -> bool",
+          "role": "Check unit matches canonical for LOINC",
+          "hash": "bf786064b03e7067",
+          "locked": true,
+          "ensures": "reuses canonical_unit lookup"
+        },
+        {
+          "name": "parse_numeric",
+          "kind": "function",
+          "signature": "parse_numeric(value: str) -> float | None",
+          "role": "Parse finite numeric lab value",
+          "hash": "8310228a671cc30f",
+          "locked": true,
+          "ensures": "None for blank or non-numeric"
+        }
+      ]
+    },
+    "api/app/privacy/audit.py": {
+      "role": "Safe query_audit writes under write lock",
+      "symbols": [
+        {
+          "name": "record_query_audit",
+          "kind": "function",
+          "signature": "record_query_audit(db_path: Path, action: str, result: str, cause: str | None = None, details: Mapping[str, object] | None = None) -> None",
+          "role": "Append safe audit row under write lock",
+          "hash": "cbde8860e274aeb0",
+          "locked": true,
+          "requires": "details contain no identifiers",
+          "ensures": "row committed or error raised"
+        }
+      ]
+    },
+    "api/app/privacy/k_anonymity.py": {
+      "role": "Minimum group size checks and refusal body",
+      "symbols": [
+        {
+          "name": "is_count_allowed",
+          "kind": "function",
+          "signature": "is_count_allowed(count: int, min_group_size: int) -> bool",
+          "role": "Check count meets minimum group size",
+          "hash": "3f6235e5d13eb38b",
+          "locked": true,
+          "ensures": "False below threshold"
+        },
+        {
+          "name": "enforce_min_group",
+          "kind": "function",
+          "signature": "enforce_min_group(counts: Sequence[int], min_group_size: int) -> None",
+          "role": "Refuse query when any cell is too small",
+          "hash": "154ffd6bb350f6b5",
+          "locked": true,
+          "ensures": "raises PrivacyRefusalError on violation"
+        },
+        {
+          "name": "refusal_body",
+          "kind": "function",
+          "signature": "refusal_body(min_group_size: int) -> dict[str, str]",
+          "role": "Build refusal JSON body without counts",
+          "hash": "ce297d567fdb1ed2",
+          "locked": true,
+          "ensures": "contains no result number"
+        }
+      ]
+    },
+    "api/app/privacy/phi.py": {
+      "role": "PHI column allowlist and row stripping",
+      "symbols": [
+        {
+          "name": "allowed_columns",
+          "kind": "function",
+          "signature": "allowed_columns(source_file: str) -> frozenset[str]",
+          "role": "Return stored column allowlist for a source file",
+          "hash": "32978b43d442ec71",
+          "locked": true
+        },
+        {
+          "name": "strip_phi",
+          "kind": "function",
+          "signature": "strip_phi(source_file: str, row: Mapping[str, str], hmac_key: str) -> dict[str, str]",
+          "role": "Keep allowlisted columns and pseudonymize IDs",
+          "hash": "4f2f1bab5fb3fb2d",
+          "locked": true,
+          "ensures": "raw identifiers never returned"
+        },
+        {
+          "name": "scan_for_phi",
+          "kind": "function",
+          "signature": "scan_for_phi(columns: Sequence[str]) -> list[str]",
+          "role": "Find forbidden identifier column names",
+          "hash": "c5ee339d86c91fe6",
+          "locked": true,
+          "ensures": "empty list when columns are safe"
+        }
+      ]
+    },
+    "api/app/privacy/pseudonym.py": {
+      "role": "Stable HMAC-SHA256 fake IDs",
+      "symbols": [
+        {
+          "name": "pseudonymize",
+          "kind": "function",
+          "signature": "pseudonymize(hmac_key: str, value: str, length: int = 16) -> str",
+          "role": "",
+          "hash": "488a8bc57ee6c634",
+          "locked": true
+        },
+        {
+          "name": "fake_id",
+          "kind": "function",
+          "signature": "fake_id(hmac_key: str, prefix: str, value: str, length: int = 12) -> str",
+          "role": "",
+          "hash": "d8d83344e72bee86",
+          "locked": true
+        },
+        {
+          "name": "pseudonymize_fields",
+          "kind": "function",
+          "signature": "pseudonymize_fields(hmac_key: str, fields: Mapping[str, Any], *, length: int = 16) -> dict[str, str]",
+          "role": "",
+          "hash": "7f460a4d9902af3a",
+          "locked": true
+        },
+        {
+          "name": "safe_log_form",
+          "kind": "function",
+          "signature": "safe_log_form(hmac_key: str, value: str, *, label: str = \"id\", length: int = 16) -> str",
+          "role": "",
+          "hash": "6d2941d3aa01cbb6",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/privacy/row_hash.py": {
+      "role": "Hashed row reference for the issue ledger",
+      "symbols": [
+        {
+          "name": "row_reference",
+          "kind": "function",
+          "signature": "row_reference(source_file: str, row_number: int) -> str",
+          "role": "Build hashed row reference for issue ledger",
+          "hash": "1981383eac6d6124",
+          "locked": true,
+          "ensures": "no raw row values included"
+        }
+      ]
+    },
+    "api/app/query_api/aggregate.py": {
+      "role": "Validated aggregate query building and execution",
+      "symbols": [
+        {
+          "name": "validate_group_by",
+          "kind": "function",
+          "signature": "validate_group_by(group_by: str) -> str",
+          "role": "Check group-by against whitelist",
+          "hash": "1020cb700eddbe4e",
+          "locked": true,
+          "ensures": "raises ValidationError if unknown"
+        },
+        {
+          "name": "validate_filters",
+          "kind": "function",
+          "signature": "validate_filters(filters: Mapping[str, str]) -> dict[str, str]",
+          "role": "Whitelist filter keys and values",
+          "hash": "dd9ba5d535d6c4fd",
+          "locked": true,
+          "ensures": "rejects unknown filter key"
+        },
+        {
+          "name": "build_aggregate_sql",
+          "kind": "function",
+          "signature": "build_aggregate_sql(group_by: str, filters: Mapping[str, str]) -> tuple[str, list[object]]",
+          "role": "Build parameterized aggregate SQL",
+          "hash": "5e2ca938ae305aea",
+          "locked": true,
+          "requires": "inputs validated",
+          "ensures": "no free SQL or interpolated values"
+        },
+        {
+          "name": "run_aggregate",
+          "kind": "function",
+          "signature": "run_aggregate(db_path: Path, group_by: str, filters: Mapping[str, str], min_group_size: int) -> list[dict[str, object]]",
+          "role": "Run aggregate query with privacy check",
+          "hash": "084ce3c951531784",
+          "locked": true,
+          "ensures": "refuses any small cell and audits decision"
+        }
+      ]
+    },
+    "api/app/query_api/models.py": {
+      "role": "Pydantic request and response models for the query API",
+      "symbols": [
+        {
+          "name": "AggregateRequest",
+          "kind": "class",
+          "signature": "class AggregateRequest(BaseModel)",
+          "role": "Whitelisted aggregate query request",
+          "hash": "bb591813c786a401",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/query_api/repo.py": {
+      "role": "Read-only DuckDB queries for the query API",
+      "symbols": [
+        {
+          "name": "fetch_aggregate",
+          "kind": "function",
+          "signature": "fetch_aggregate(db_path: Path, sql: str, params: Sequence[object]) -> list[dict[str, object]]",
+          "role": "Execute read-only aggregate query",
+          "hash": "4facd16df448448b",
+          "locked": true,
+          "ensures": "returns dict rows"
+        },
+        {
+          "name": "fetch_count",
+          "kind": "function",
+          "signature": "fetch_count(db_path: Path, sql: str, params: Sequence[object] = ()) -> int",
+          "role": "Execute read-only scalar count query",
+          "hash": "d1c7e2588a21f017",
+          "locked": true
+        },
+        {
+          "name": "fetch_issue_summary",
+          "kind": "function",
+          "signature": "fetch_issue_summary(db_path: Path) -> list[dict[str, object]]",
+          "role": "Read ingest issue counts per rule",
+          "hash": "a90058f253dac9cc",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/query_api/research.py": {
+      "role": "Research cohort query definition and execution",
+      "symbols": [
+        {
+          "name": "build_research_sql",
+          "kind": "function",
+          "signature": "build_research_sql() -> str",
+          "role": "Return research cohort count SQL",
+          "hash": "36a5c6459481824c",
+          "locked": true,
+          "ensures": "distinct patient count with age, metformin, type 2 diabetes, HbA1c > 5.7 rules"
+        },
+        {
+          "name": "run_research",
+          "kind": "function",
+          "signature": "run_research(db_path: Path, min_group_size: int) -> int",
+          "role": "Run research query with privacy check",
+          "hash": "254befec09b0b2e1",
+          "locked": true,
+          "ensures": "refuses small count and audits decision"
+        }
+      ]
+    },
+    "api/app/query_api/router.py": {
+      "role": "Thin FastAPI routes for queries and ingest report",
+      "symbols": [
+        {
+          "name": "aggregate_query",
+          "kind": "function",
+          "signature": "aggregate_query(request: AggregateRequest, http_request: Request) -> JSONResponse",
+          "role": "POST whitelisted aggregate query",
+          "hash": "a3f15b9d4c02ab26",
+          "locked": true,
+          "ensures": "never returns individual records"
+        },
+        {
+          "name": "research_metformin_hba1c",
+          "kind": "function",
+          "signature": "research_metformin_hba1c(http_request: Request) -> JSONResponse",
+          "role": "GET research answer or refusal",
+          "hash": "c2aef7952ae25029",
+          "locked": true
+        },
+        {
+          "name": "ingest_report",
+          "kind": "function",
+          "signature": "ingest_report(http_request: Request) -> JSONResponse",
+          "role": "GET ingest issue summary counts",
+          "hash": "a92055dd312500c0",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/routes/health.py": {
+      "role": "Health HTTP route",
+      "symbols": [
+        {
+          "name": "health",
+          "kind": "function",
+          "signature": "health(request: Request) -> JSONResponse",
+          "role": "",
+          "hash": "7c79ef5b9734756b",
+          "locked": true
+        }
+      ]
+    },
+    "api/app/services/gateway/health.py": {
+      "role": "Health business logic",
+      "symbols": [
+        {
+          "name": "health_payload",
+          "kind": "function",
+          "signature": "health_payload(_app: Any) -> tuple[dict[str, str], int]",
+          "role": "",
+          "hash": "102ec5b2ea90de79",
+          "locked": true
+        }
+      ]
+    }
+  },
+  "invariants": [
+    "No raw names, addresses, or IDs persisted, logged, or returned",
+    "query_api imports privacy and core only; ingestion imports normalization, privacy, and core",
+    "Every rejected or removed row recorded in ingest_issues with rule + reason",
+    "Any aggregate count below MCDP_MIN_GROUP_SIZE refused and logged in query_audit",
+    "One DuckDB writer process; API reads use read-only connections",
+    "No patient IDs, answers, or hardcoded paths; data folder is a CLI argument"
+  ],
+  "ignore": [
+    "api/tests/**",
+    "data/**"
+  ]
+}

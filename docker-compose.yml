@@ -1,0 +1,22 @@
+name: mini-clinical-data-platform
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      MCDP_PUBLIC_PORT: ${MCDP_PUBLIC_PORT:-18080}
+      MCDP_DB_PATH: /srv/data/mcdp.duckdb
+      MCDP_HMAC_KEY: ${MCDP_HMAC_KEY:-change-me-local-hmac-key}
+      MCDP_MIN_GROUP_SIZE: ${MCDP_MIN_GROUP_SIZE:-10}
+    ports:
+      - "${MCDP_PUBLIC_PORT:-18080}:8080"
+    volumes:
+      - ./data:/srv/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped

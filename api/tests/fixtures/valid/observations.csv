@@ -1,0 +1,5 @@
+DATE,PATIENT,ENCOUNTER,CODE,DESCRIPTION,VALUE,UNITS,TYPE
+2024-01-20T01:02:03Z,RAW-PAT-001,,4548-4,Hemoglobin A1c/Hemoglobin.total in Blood,6.4,%,numeric
+2024-02-06,RAW-PAT-002,RAW-ENC-002,8462-4,Diastolic Blood Pressure,82,mm[Hg],numeric
+2024-03-07,RAW-PAT-003,,72166-2,Tobacco smoking status NHIS,Never smoker,,text
+2024-04-03,RAW-PAT-004,RAW-ENC-004,QALY,QALY,1.5,a,numeric

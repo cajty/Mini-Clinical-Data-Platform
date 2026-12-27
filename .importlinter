@@ -1,0 +1,63 @@
+[importlinter]
+root_packages =
+    app
+
+[importlinter:contract:core-isolation]
+name = Core imports no pillars
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.normalization
+    app.privacy
+    app.ingestion
+    app.query_api
+
+[importlinter:contract:normalization-leaf]
+name = Normalization imports only core
+type = forbidden
+source_modules =
+    app.normalization
+forbidden_modules =
+    app.privacy
+    app.ingestion
+    app.query_api
+
+[importlinter:contract:privacy-leaf]
+name = Privacy imports only core
+type = forbidden
+source_modules =
+    app.privacy
+forbidden_modules =
+    app.normalization
+    app.ingestion
+    app.query_api
+
+[importlinter:contract:ingestion-boundary]
+name = Ingestion does not import query API
+type = forbidden
+source_modules =
+    app.ingestion
+forbidden_modules =
+    app.query_api
+
+[importlinter:contract:query-api-boundary]
+name = Query API imports only privacy and core
+type = forbidden
+source_modules =
+    app.query_api
+forbidden_modules =
+    app.ingestion
+    app.normalization
+
+[importlinter:contract:app-shell]
+name = App shell imports only config and query_api router
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.main
+forbidden_modules =
+    app.core
+    app.normalization
+    app.privacy
+    app.ingestion
