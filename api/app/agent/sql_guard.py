@@ -109,6 +109,7 @@ _BASE_COLUMNS: dict[str, dict[str, ColumnInfo]] = {
 }
 
 _ALLOWED_AGGREGATES = frozenset({"COUNT", "SUM", "AVG"})
+_BOOLEAN_OPERATORS = frozenset({"AND", "OR"})
 _DATE_BUCKET_FUNCTIONS = frozenset(
     {
         "YEAR",
@@ -375,11 +376,22 @@ def _is_in_bucket(node: exp.Expression, root: exp.Expression) -> bool:
     return False
 
 
+def _is_null_check(node: exp.Column) -> bool:
+    parent = node.parent
+    if not isinstance(parent, exp.Is):
+        return False
+    if parent.this is node and isinstance(parent.expression, exp.Null):
+        return True
+    return parent.expression is node and isinstance(parent.this, exp.Null)
+
+
 def _check_column(node: exp.Column, scope: Scope, mode: str, root: exp.Expression) -> None:
     _, info = scope.resolve(node)
     if info.sensitive == "encounter_id":
         raise SqlRejected("encounter identifiers are not usable")
     if info.sensitive == "patient_id":
+        if mode == "filter_internal" and _is_null_check(node):
+            return
         if mode != "internal_output":
             raise SqlRejected("patient identifiers are not usable here")
         if node.find_ancestor(exp.AggFunc) is not None:
@@ -446,6 +458,8 @@ def _check_func(
         _check_aggregate(node, allow_aggregates, scope)
         return
     name = _func_name(node)
+    if name in _BOOLEAN_OPERATORS:
+        return
     if name not in _SCALAR_FUNCTIONS:
         raise SqlRejected(f"function {name} is not allowed")
     if isinstance(node, exp.Cast):
@@ -851,10 +865,11 @@ def _validate_limit(select: exp.Select) -> None:
         raise SqlRejected("LIMIT must be a non-negative integer literal")
 
 
-def _validate_where(select: exp.Select, scope: Scope) -> None:
+def _validate_where(select: exp.Select, scope: Scope, *, final: bool) -> None:
     where = select.args.get("where")
     if where is not None:
-        _validate_expr(where.this, scope, mode="filter", allow_aggregates=False)
+        mode = "filter" if final else "filter_internal"
+        _validate_expr(where.this, scope, mode=mode, allow_aggregates=False)
 
 
 def _validate_query(
@@ -870,7 +885,7 @@ def _validate_query(
     scope, joins = _build_scope(select, local_env)
     for join in joins:
         _validate_join_on(join, scope)
-    _validate_where(select, scope)
+    _validate_where(select, scope, final=final)
     projections = _projections(select)
     if final:
         columns = _validate_final_projections(projections, scope)

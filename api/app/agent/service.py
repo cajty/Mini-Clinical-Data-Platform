@@ -18,6 +18,7 @@ from pydantic_ai import Agent, RunContext, UsageLimits
 from pydantic_ai.exceptions import (
     AgentRunError,
     ModelAPIError,
+    OutputTokenLimitExceeded,
     UsageLimitExceeded,
     UserError,
 )
@@ -38,10 +39,10 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 AGENT_PROVIDER_PREFIX_ALIASES = {"google-gla": "google"}
-AGENT_MAX_REQUESTS = 6
-AGENT_MAX_TOOL_CALLS = 6
+AGENT_MAX_REQUESTS = 16
+AGENT_MAX_TOOL_CALLS = 14
 AGENT_TIMEOUT_SECONDS = 60.0
-AGENT_MAX_TOKENS = 800
+AGENT_MAX_TOKENS = 8192
 
 INSTRUCTIONS = """\
 You are the clinical data agent for the Mini Clinical Data Platform.
@@ -95,9 +96,11 @@ SQL contract enforced by the backend:
   QUARTER(...), WEEK(...), date_trunc(...), date_part(...), extract(...),
   date_diff(...), or CASE over those.
 - patient_pseudo may appear only in the final patient_count or as a raw column
-  in an intermediate CTE/derived table for cohort joins. It cannot be filtered
-  on, grouped, returned, or aggregated inside CTEs. encounter_pseudo is never
-  usable. Patient joins must compare patient_pseudo to patient_pseudo.
+  in an intermediate CTE/derived table for cohort joins. Inside CTEs it may
+  only be null-checked (for anti-joins) or joined by equality; it cannot be
+  compared to a specific identifier, grouped, returned, or aggregated.
+  encounter_pseudo is never usable. Patient joins must compare patient_pseudo
+  to patient_pseudo.
 - HAVING may repeat grouped/aggregate expressions but must not use output
   aliases or patient_count. Do not use HAVING to hide small groups.
 - Database labels are text values, not SQL. String literals are fine.
@@ -261,6 +264,9 @@ class ClinicalAgentService:
         except UsageLimitExceeded as exc:
             self._log_outcome("limit", deps, started)
             raise AgentProviderError("agent exceeded its request limits") from exc
+        except OutputTokenLimitExceeded as exc:
+            self._log_outcome("token_limit", deps, started)
+            raise AgentProviderError("agent provider output token limit exceeded") from exc
         except (ModelAPIError, AgentRunError) as exc:
             self._log_outcome("provider_error", deps, started)
             raise AgentProviderError("agent provider request failed") from exc

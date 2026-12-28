@@ -58,6 +58,22 @@ ALLOWED = {
         "SELECT p.gender AS gender, count(DISTINCT p.patient_pseudo) AS patient_count "
         "FROM patients p GROUP BY p.gender"
     ),
+    "and_or_filters": (
+        f"SELECT p.gender AS gender, {COUNT_EXPR} FROM patients p "
+        "WHERE (p.gender = 'F' OR p.gender = 'M') AND p.birth_date IS NOT NULL "
+        "GROUP BY p.gender"
+    ),
+    "cte_anti_join": (
+        "WITH first_metformin AS ("
+        "SELECT m.patient_pseudo AS patient_pseudo, m.start_date AS first_date "
+        "FROM medications m LEFT JOIN medications earlier "
+        "ON earlier.patient_pseudo = m.patient_pseudo "
+        "AND earlier.is_metformin = TRUE AND earlier.start_date < m.start_date "
+        "WHERE m.is_metformin = TRUE AND earlier.patient_pseudo IS NULL) "
+        f"SELECT p.gender AS gender, {COUNT_EXPR} "
+        "FROM patients p JOIN first_metformin f "
+        "ON f.patient_pseudo = p.patient_pseudo GROUP BY p.gender"
+    ),
     "avg_from_cte": (
         "WITH v AS (SELECT o.patient_pseudo AS patient_pseudo, o.value_num AS value_num "
         "FROM observations o) "
@@ -125,6 +141,17 @@ REJECTED = {
     "patient_filter": (
         f"SELECT p.gender AS gender, {COUNT_EXPR} FROM patients p "
         "WHERE p.patient_pseudo = 'PAT-0' GROUP BY p.gender"
+    ),
+    "final_patient_null_filter": (
+        f"SELECT p.gender AS gender, {COUNT_EXPR} FROM patients p "
+        "WHERE p.patient_pseudo IS NULL GROUP BY p.gender"
+    ),
+    "cte_patient_filter": (
+        "WITH cohort AS (SELECT c.patient_pseudo AS patient_pseudo FROM conditions c "
+        "WHERE c.patient_pseudo = 'PAT-0') "
+        f"SELECT p.gender AS gender, {COUNT_EXPR} "
+        "FROM patients p JOIN cohort c ON c.patient_pseudo = p.patient_pseudo "
+        "GROUP BY p.gender"
     ),
     "patient_join_literal": (
         f"SELECT p.gender AS gender, {COUNT_EXPR} "
