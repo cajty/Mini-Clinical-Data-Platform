@@ -187,17 +187,6 @@ _NUMERIC_TYPES = frozenset(
 )
 _NUMERIC_FUNCTIONS = frozenset(
     {
-        "ABS",
-        "ROUND",
-        "FLOOR",
-        "CEIL",
-        "CEILING",
-        "POWER",
-        "POW",
-        "SQRT",
-        "LN",
-        "LOG",
-        "EXP",
         "LENGTH",
         "CHAR_LENGTH",
         "YEAR",
@@ -210,6 +199,9 @@ _NUMERIC_FUNCTIONS = frozenset(
         "DATEDIFF",
         "DATE_DIFF",
     }
+)
+_NUMERIC_ARG_FUNCTIONS = frozenset(
+    {"ABS", "ROUND", "FLOOR", "CEIL", "CEILING", "POWER", "POW", "SQRT", "LN", "LOG", "EXP"}
 )
 _STRUCTURAL_BANS = (
     exp.Window,
@@ -225,6 +217,7 @@ _STRUCTURAL_BANS = (
     exp.Values,
     exp.Unnest,
     exp.TryCast,
+    exp.Filter,
 )
 
 
@@ -271,6 +264,18 @@ def _reject_select_features(select: exp.Select) -> None:
         raise SqlRejected("unsupported SELECT modifier")
 
 
+def _cte_name(cte: exp.CTE, merged: dict[str, dict[str, ColumnInfo]]) -> tuple[str, exp.Select]:
+    alias_node = cte.args.get("alias")
+    name = (cte.alias_or_name or "").lower()
+    if not name or name in _BASE_COLUMNS or name in merged:
+        raise SqlRejected("invalid or duplicate CTE name")
+    if alias_node is not None and alias_node.columns:
+        raise SqlRejected("CTE column lists are not allowed")
+    if not isinstance(cte.this, exp.Select):
+        raise SqlRejected("CTEs must contain SELECT queries")
+    return name, cte.this
+
+
 def _resolve_ctes(select: exp.Select, env: dict[str, dict[str, ColumnInfo]]) -> dict[str, dict[str, ColumnInfo]]:
     with_clause = select.args.get("with_")
     if with_clause is None:
@@ -279,15 +284,8 @@ def _resolve_ctes(select: exp.Select, env: dict[str, dict[str, ColumnInfo]]) -> 
         raise SqlRejected("recursive CTEs are not allowed")
     merged = dict(env)
     for cte in with_clause.expressions:
-        alias_node = cte.args.get("alias")
-        name = (cte.alias_or_name or "").lower()
-        if not name or name in _BASE_COLUMNS or name in merged:
-            raise SqlRejected("invalid or duplicate CTE name")
-        if alias_node is not None and alias_node.columns:
-            raise SqlRejected("CTE column lists are not allowed")
-        if not isinstance(cte.this, exp.Select):
-            raise SqlRejected("CTEs must contain SELECT queries")
-        merged[name] = _validate_query(cte.this, merged, final=False)
+        name, query = _cte_name(cte, merged)
+        merged[name] = _validate_query(query, merged, final=False)
     return merged
 
 
@@ -391,6 +389,12 @@ def _check_column(node: exp.Column, scope: Scope, mode: str, root: exp.Expressio
             raise SqlRejected("raw dates cannot be returned or grouped; use a date bucket")
 
 
+def _contains_conditional(expr: exp.Expression | None) -> bool:
+    if expr is None:
+        return False
+    return any(isinstance(node, (exp.Case, exp.If)) for node in expr.walk())
+
+
 def _check_aggregate(node: exp.AggFunc, allow_aggregates: bool, scope: Scope) -> None:
     name = _func_name(node)
     if name not in _ALLOWED_AGGREGATES:
@@ -399,6 +403,8 @@ def _check_aggregate(node: exp.AggFunc, allow_aggregates: bool, scope: Scope) ->
         raise SqlRejected("aggregates are not allowed in this clause")
     if node.find_ancestor(exp.AggFunc) is not None:
         raise SqlRejected("nested aggregates are not allowed")
+    if _contains_conditional(node.this):
+        raise SqlRejected("conditional expressions inside aggregates are not allowed")
     if isinstance(node, (exp.Sum, exp.Avg)):
         if not _numeric_with_scope(node.this, scope):
             raise SqlRejected("SUM/AVG require a numeric expression")
@@ -455,20 +461,28 @@ def _cast_type_allowed(node: exp.Cast) -> bool:
     return to.this.name.upper() in _CAST_TYPES
 
 
+def _check_star(node: exp.Star) -> None:
+    parent = node.parent
+    if not isinstance(parent, exp.Count) or parent.this is not node:
+        raise SqlRejected("* is only allowed inside COUNT(*)")
+
+
+def _check_distinct(node: exp.Distinct) -> None:
+    if not isinstance(node.parent, exp.Count):
+        raise SqlRejected("DISTINCT is only allowed inside COUNT(DISTINCT ...)")
+
+
 def _check_node(node: exp.Expression, scope: Scope, mode: str, root: exp.Expression, allow_agg: bool) -> None:
     if isinstance(node, _STRUCTURAL_BANS):
         raise SqlRejected(f"unsupported SQL construct: {type(node).__name__}")
     if isinstance(node, exp.Star):
-        parent = node.parent
-        if not isinstance(parent, exp.Count) or parent.this is not node:
-            raise SqlRejected("* is only allowed inside COUNT(*)")
+        _check_star(node)
         return
     if isinstance(node, exp.Distinct):
-        if not isinstance(node.parent, exp.Count):
-            raise SqlRejected("DISTINCT is only allowed inside COUNT(DISTINCT ...)")
+        _check_distinct(node)
         return
     if isinstance(node, exp.Column):
-        if node.this is not None and isinstance(node.this, exp.Star):
+        if isinstance(node.this, exp.Star):
             raise SqlRejected("wildcard columns are not allowed")
         _check_column(node, scope, mode, root)
         return
@@ -541,52 +555,71 @@ def _expr_info(expr: exp.Expression, scope: Scope) -> ColumnInfo:
 def _numeric_with_scope(expr: exp.Expression, scope: Scope) -> bool:
     if isinstance(expr, exp.Column):
         return scope.resolve(expr)[1].numeric
-    if isinstance(expr, exp.Paren):
+    if isinstance(expr, exp.Func):
+        return _numeric_func_with_scope(expr, scope)
+    return _numeric_operator(expr, scope)
+
+
+def _numeric_operator(expr: exp.Expression, scope: Scope) -> bool:
+    if isinstance(expr, (exp.Paren, exp.Neg)):
         return _numeric_with_scope(expr.this, scope)
     if isinstance(expr, exp.Literal):
         return not expr.is_string
     if isinstance(expr, exp.Null):
         return True
-    if isinstance(expr, exp.Cast):
-        return _cast_type_allowed(expr) and expr.args["to"].this.name.upper() in _NUMERIC_TYPES
-    if isinstance(expr, (exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Mod, exp.Pow, exp.Neg)):
-        return _numeric_children(expr, scope)
-    if isinstance(expr, exp.Case):
-        values = [item.args.get("true") for item in expr.args.get("ifs") or []]
-        if expr.args.get("default") is not None:
-            values.append(expr.args["default"])
-        return bool(values) and all(
-            value is not None and _numeric_with_scope(value, scope) for value in values
-        )
-    if isinstance(expr, exp.If):
-        return _numeric_with_scope(expr.args.get("true") or exp.Null(), scope) and _numeric_with_scope(
-            expr.args.get("false") or exp.Null(), scope
-        )
-    if isinstance(expr, exp.Coalesce):
-        return all(_numeric_with_scope(item, scope) for item in expr.expressions)
-    if isinstance(expr, exp.Nullif):
-        return _numeric_with_scope(expr.this, scope) and _numeric_with_scope(
-            expr.expression or exp.Null(), scope
-        )
-    if isinstance(expr, exp.Func):
-        return _numeric_func_with_scope(expr, scope)
+    if isinstance(expr, (exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Mod, exp.Pow)):
+        right = expr.expression
+        return _numeric_with_scope(expr.this, scope) and right is not None and _numeric_with_scope(right, scope)
     return False
 
 
-def _numeric_children(expr: exp.Expression, scope: Scope) -> bool:
-    left = expr.this
-    right = expr.expression
-    if left is None or right is None:
-        return left is not None and _numeric_with_scope(left, scope)
-    return _numeric_with_scope(left, scope) and _numeric_with_scope(right, scope)
+def _numeric_cast(expr: exp.Cast, _scope: Scope) -> bool:
+    return _cast_type_allowed(expr) and expr.args["to"].this.name.upper() in _NUMERIC_TYPES
+
+
+def _numeric_case(expr: exp.Case, scope: Scope) -> bool:
+    values = [item.args.get("true") for item in expr.args.get("ifs") or []]
+    if expr.args.get("default") is not None:
+        values.append(expr.args["default"])
+    return bool(values) and all(
+        value is not None and _numeric_with_scope(value, scope) for value in values
+    )
+
+
+def _numeric_if(expr: exp.If, scope: Scope) -> bool:
+    return _numeric_with_scope(expr.args.get("true") or exp.Null(), scope) and _numeric_with_scope(
+        expr.args.get("false") or exp.Null(), scope
+    )
+
+
+def _numeric_coalesce(expr: exp.Coalesce, scope: Scope) -> bool:
+    return all(_numeric_with_scope(item, scope) for item in expr.expressions)
+
+
+def _numeric_nullif(expr: exp.Nullif, scope: Scope) -> bool:
+    return _numeric_with_scope(expr.this, scope) and _numeric_with_scope(
+        expr.expression or exp.Null(), scope
+    )
+
+
+_SPECIAL_NUMERIC_HANDLERS = {
+    exp.Cast: _numeric_cast,
+    exp.Case: _numeric_case,
+    exp.If: _numeric_if,
+    exp.Coalesce: _numeric_coalesce,
+    exp.Nullif: _numeric_nullif,
+}
 
 
 def _numeric_func_with_scope(expr: exp.Func, scope: Scope) -> bool:
+    handler = _SPECIAL_NUMERIC_HANDLERS.get(type(expr))
+    if handler is not None:
+        return handler(expr, scope)
     name = _func_name(expr)
     if name in _NUMERIC_FUNCTIONS:
         return True
-    if name in {"ABS", "ROUND", "FLOOR", "CEIL", "CEILING", "POWER", "POW", "SQRT", "LN", "LOG", "EXP"}:
-        return expr.this is not None and _numeric_with_scope(expr.this, scope)
+    if name in _NUMERIC_ARG_FUNCTIONS and expr.this is not None:
+        return _numeric_with_scope(expr.this, scope)
     return False
 
 
@@ -658,7 +691,7 @@ def _validate_internal_projections(
 ) -> dict[str, ColumnInfo]:
     columns: dict[str, ColumnInfo] = {}
     for item in projections:
-        _validate_expr(item.expr, scope, mode="internal_output", allow_aggregates=True)
+        _validate_expr(item.expr, scope, mode="internal_output", allow_aggregates=False)
         info = _expr_info(item.expr, scope)
         if info.sensitive == "encounter_id":
             raise SqlRejected("encounter identifiers are not usable")
@@ -716,8 +749,15 @@ def _validate_group(
         if _has_aggregate(item):
             raise SqlRejected("GROUP BY cannot contain aggregates")
         _validate_expr(item, scope, mode=mode, allow_aggregates=False)
-    if not final:
-        return
+    if final:
+        _check_group_matches(projections, resolved, scope)
+
+
+def _check_group_matches(
+    projections: list[_Projection],
+    resolved: list[exp.Expression],
+    scope: Scope,
+) -> None:
     group_keys = {_canonical(item, scope) for item in resolved}
     output_keys: set[str] = set()
     for projection in projections:
@@ -731,11 +771,11 @@ def _validate_group(
         raise SqlRejected("GROUP BY cannot include hidden expressions")
 
 
-def _validate_having(select: exp.Select, scope: Scope) -> None:
+def _validate_having(select: exp.Select, scope: Scope, *, final: bool) -> None:
     having = select.args.get("having")
     if having is None:
         return
-    _validate_expr(having.this, scope, mode="having", allow_aggregates=True)
+    _validate_expr(having.this, scope, mode="having", allow_aggregates=final)
 
 
 def _resolve_order_item(
@@ -793,7 +833,7 @@ def _validate_order(
             if not _resolve_order_item(expr, projections, scope):
                 raise SqlRejected("ORDER BY may only use output columns or aliases")
             continue
-        _validate_expr(expr, scope, mode="internal_order", allow_aggregates=True)
+        _validate_expr(expr, scope, mode="internal_order", allow_aggregates=False)
 
 
 def _validate_limit(select: exp.Select) -> None:
@@ -837,7 +877,7 @@ def _validate_query(
     else:
         columns = _validate_internal_projections(projections, scope)
     _validate_group(select, projections, scope, final=final)
-    _validate_having(select, scope)
+    _validate_having(select, scope, final=final)
     _validate_order(select, projections, scope, final=final)
     _validate_limit(select)
     return columns

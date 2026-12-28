@@ -7,8 +7,6 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic_ai.exceptions import AgentRunError, UserError
-
 from app.agent.models import (
     AgentAskRequest,
     AgentAskResponse,
@@ -61,7 +59,7 @@ def _get_service(request: Request) -> ClinicalAgentService:
                     min_group_size=settings.min_group_size,
                     model_name=settings.agent_model,
                 )
-            except (UserError, AgentRunError, OSError, ValueError) as exc:
+            except Exception as exc:
                 raise AgentUnavailableError("agent provider is not configured") from exc
             request.app.state.agent_service = service
     return service

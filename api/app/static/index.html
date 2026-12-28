@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Clinical Data Console · Mini Clinical Data Platform</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("mcdp-theme");
+          var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.dataset.theme = saved === "light" || saved === "dark" ? saved : prefersDark ? "dark" : "light";
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/ui/styles.css" />
+  </head>
+  <body>
+    <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+      <symbol id="i-bars" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></symbol>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="brand-svg"><polyline points="2 12 7 12 9 6 13 18 15 12 22 12"/></svg>
+          </span>
+          <span class="brand-text">
+            <strong>Clinical Data Console</strong>
+            <small>Mini Clinical Data Platform</small>
+          </span>
+        </div>
+
+        <nav class="nav" aria-label="Primary navigation">
+          <button type="button" class="nav-item is-active" data-view="overview" aria-current="page">
+            <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg><span>Overview</span>
+          </button>
+          <button type="button" class="nav-item" data-view="agent">
+            <svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg><span>Ask the data</span>
+          </button>
+          <button type="button" class="nav-item" data-view="research">
+            <svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg><span>Research answer</span>
+          </button>
+          <button type="button" class="nav-item" data-view="aggregate">
+            <svg class="icon" aria-hidden="true"><use href="#i-bars"></use></svg><span>Aggregate explorer</span>
+          </button>
+          <button type="button" class="nav-item" data-view="reports">
+            <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg><span>Reports &amp; audit</span>
+          </button>
+          <button type="button" class="nav-item" data-view="guardrails">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><span>Guardrails &amp; tests</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-note">
+          <span class="sidebar-note-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Pipeline is CLI-first</span>
+          <p>Build the DuckDB file from the terminal, then query it here.</p>
+          <code>./scripts/pipeline.sh</code>
+        </div>
+
+        <div class="sidebar-foot">
+          <div class="health-mini" id="sidebar-health">
+            <span class="dot dot-muted" id="sidebar-health-dot"></span>
+            <span id="sidebar-health-text">Checking API…</span>
+          </div>
+          <a class="sidebar-link" href="/docs" target="_blank" rel="noopener">
+            <span>FastAPI docs</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-external"></use></svg>
+          </a>
+        </div>
+      </aside>
+
+      <div class="main-wrap">
+        <header class="topbar">
+          <div class="topbar-heading">
+            <p class="eyebrow" id="page-eyebrow">Local console</p>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="topbar-actions">
+            <span class="status-pill is-muted" id="top-health-pill" role="status" aria-live="polite">
+              <span class="pill-dot" aria-hidden="true"></span><span id="top-health-text">Checking API…</span>
+            </span>
+            <button type="button" class="btn btn-secondary btn-icon-only" id="btn-theme" aria-label="Switch to dark theme" title="Toggle theme">
+              <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+              <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-refresh">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <main id="main" tabindex="-1">
+          <!-- ===================== OVERVIEW ===================== -->
+          <section class="view" data-panel="overview" aria-labelledby="overview-heading">
+            <div class="hero">
+              <div class="hero-copy">
+                <p class="hero-eyebrow">Privacy-safe clinical data console</p>
+                <h2 id="overview-heading">Ask aggregate questions.<br />Never expose a patient.</h2>
+                <p class="hero-sub">
+                  Explore the pseudonymized DuckDB dataset through the aggregate-only API. Every query decision is
+                  written to the audit ledger; small cells are refused before any count leaves the server.
+                </p>
+                <div class="hero-actions">
+                  <button type="button" class="btn btn-light" data-goto="research">
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>Run research query</span>
+                  </button>
+                  <button type="button" class="btn btn-ghost-light" data-goto="aggregate">
+                    <svg class="icon" aria-hidden="true"><use href="#i-bars"></use></svg><span>Explore aggregates</span>
+                  </button>
+                </div>
+              </div>
+              <ul class="hero-facts" aria-label="Platform guarantees">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><span>Aggregate-only responses</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><span>Fail-closed audit trail</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg><span>Per-client rate budget</span></li>
+              </ul>
+            </div>
+
+            <div class="section-head">
+              <div>
+                <h2>Database at a glance</h2>
+                <p class="section-sub">Counts from <code>/api/v1/quality/report</code> — read-only, counts only.</p>
+              </div>
+            </div>
+
+            <div class="stats-grid" id="overview-stats" aria-live="polite">
+              <article class="card stat-card">
+                <p class="stat-label">Patients</p>
+                <p class="stat-value is-loading" data-stat="patients">—</p>
+                <p class="stat-hint">Pseudonymized records</p>
+              </article>
+              <article class="card stat-card">
+                <p class="stat-label">Conditions</p>
+                <p class="stat-value is-loading" data-stat="conditions">—</p>
+                <p class="stat-hint">Diagnosis rows accepted</p>
+              </article>
+              <article class="card stat-card">
+                <p class="stat-label">Medications</p>
+                <p class="stat-value is-loading" data-stat="medications">—</p>
+                <p class="stat-hint">with derived <code>is_metformin</code></p>
+              </article>
+              <article class="card stat-card">
+                <p class="stat-label">Observations</p>
+                <p class="stat-value is-loading" data-stat="observations">—</p>
+                <p class="stat-hint">Labs &amp; measurements</p>
+              </article>
+            </div>
+
+            <div class="grid-2">
+              <article class="card">
+                <div class="card-head">
+                  <h3>Ingest snapshot</h3>
+                  <button type="button" class="link-btn" data-goto="reports">Full report →</button>
+                </div>
+                <div id="overview-ingest" class="mini-stats" aria-live="polite">
+                  <div class="mini-stat"><span class="mini-label">Read</span><strong data-ingest="read">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Accepted</span><strong data-ingest="accepted">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Rejected</span><strong data-ingest="rejected">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Removed dupes</span><strong data-ingest="removed">—</strong></div>
+                </div>
+                <p class="card-foot" id="overview-ingest-note">Loading last ingest…</p>
+              </article>
+
+              <article class="card">
+                <div class="card-head">
+                  <h3>Query audit</h3>
+                  <button type="button" class="link-btn" data-goto="reports">Audit details →</button>
+                </div>
+                <div class="mini-stats" id="overview-audit" aria-live="polite">
+                  <div class="mini-stat"><span class="mini-label">Total decisions</span><strong data-audit="total">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Allowed</span><strong data-audit="allowed" class="text-ok">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Denied</span><strong data-audit="denied" class="text-danger">—</strong></div>
+                </div>
+                <p class="card-foot" id="overview-audit-note">Every aggregate / research decision is audited before returning.</p>
+              </article>
+            </div>
+
+            <div class="section-head">
+              <div>
+                <h2>Test a capability</h2>
+                <p class="section-sub">Each tool maps to a real endpoint or CLI workflow in the project.</p>
+              </div>
+            </div>
+
+            <div class="feature-grid">
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+                <h3>Locked research answer</h3>
+                <p>Run the metformin / HbA1c cohort count with k-anonymity refusal handling.</p>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="research">Open research</button>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bars"></use></svg></span>
+                <h3>Aggregate explorer</h3>
+                <p>Group by diagnosis, drug or lab with whitelisted filters and bound parameters.</p>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="aggregate">Open explorer</button>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+                <h3>Ingest &amp; quality reports</h3>
+                <p>Inspect accepted rows, rule counts, audit totals, refusal causes and per-action counts.</p>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="reports">Open reports</button>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                <h3>Guardrails &amp; red-team tests</h3>
+                <p>Trigger rate limiting, unsupported dimensions and injection-like filters safely.</p>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="guardrails">Open tests</button>
+              </article>
+            </div>
+
+            <article class="card cli-card">
+              <div class="card-head">
+                <div>
+                  <h3>Run the pipeline from your terminal</h3>
+                  <p class="section-sub">The UI only reads the DuckDB file. Rebuild it with these commands, then refresh.</p>
+                </div>
+              </div>
+              <div class="command-list">
+                <div class="command-item">
+                  <div class="command-meta"><strong>Build database</strong><span>4 CSVs → pseudonymized DuckDB</span></div>
+                  <div class="command-row">
+                    <pre><code>./scripts/pipeline.sh --data data/coherent-clinical-data-csv</code></pre>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="./scripts/pipeline.sh --data data/coherent-clinical-data-csv"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span></button>
+                  </div>
+                </div>
+                <div class="command-item">
+                  <div class="command-meta"><strong>Date-shift bonus</strong><span>Same shift per patient across all 4 files</span></div>
+                  <div class="command-row">
+                    <pre><code>./scripts/pipeline.sh --data data/coherent-clinical-data-csv --shift-dates</code></pre>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="./scripts/pipeline.sh --data data/coherent-clinical-data-csv --shift-dates"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span></button>
+                  </div>
+                </div>
+                <div class="command-item">
+                  <div class="command-meta"><strong>Start API + UI</strong><span>Single worker on port 18080</span></div>
+                  <div class="command-row">
+                    <pre><code>./scripts/api.sh</code></pre>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="./scripts/api.sh"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span></button>
+                  </div>
+                </div>
+                <div class="command-item">
+                  <div class="command-meta"><strong>End-to-end demo</strong><span>Pipeline → answer → bad input → refusal</span></div>
+                  <div class="command-row">
+                    <pre><code>./scripts/demo.sh</code></pre>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="./scripts/demo.sh"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span></button>
+                  </div>
+                </div>
+                <div class="command-item">
+                  <div class="command-meta"><strong>Quality gate</strong><span>pytest · pylint · radon · vulture · import-linter</span></div>
+                  <div class="command-row">
+                    <pre><code>./scripts/quality.sh</code></pre>
+                    <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="./scripts/quality.sh"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span></button>
+                  </div>
+                </div>
+              </div>
+              <p class="card-foot">
+                Settings come from <code>.env</code> / environment: <code>MCDP_PUBLIC_PORT</code>, <code>MCDP_DB_PATH</code>,
+                <code>MCDP_HMAC_KEY</code>, <code>MCDP_MIN_GROUP_SIZE</code>, <code>MCDP_RATE_LIMIT_PER_MINUTE</code>.
+              </p>
+            </article>
+          </section>
+
+          <!-- ===================== AGENT ===================== -->
+          <section class="view" data-panel="agent" aria-labelledby="agent-heading" hidden>
+            <div class="section-head">
+              <div>
+                <h2 id="agent-heading">Ask the data</h2>
+                <p class="section-sub">Pydantic AI · guarded aggregate SQL · <code>POST /api/v1/agent/ask</code></p>
+              </div>
+              <span class="chip chip-neutral" id="agent-status-chip">Checking model…</span>
+            </div>
+
+            <div class="callout callout-warning callout-wide">
+              <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+              <div>
+                <strong>External provider:</strong> your question, bounded follow-up context and aggregate query results
+                are sent to the model provider configured in <code>.env</code>. Never enter names, MRNs or other PHI. The
+                agent sees only aggregate rows that passed the k-anonymity gate; every SQL attempt is audited.
+              </div>
+            </div>
+
+            <article class="card agent-card">
+              <div class="card-head">
+                <h3>Clinical data agent</h3>
+                <span class="chip chip-neutral">One role · answer from this database</span>
+              </div>
+              <p class="section-sub">
+                Ask cohort or summary questions. The model proposes read-only SQL; the server rejects rows and small
+                groups, then returns the allowed aggregates with the answer.
+              </p>
+
+              <div class="agent-transcript" id="agent-transcript" aria-live="polite">
+                <div class="empty-state" id="agent-empty">
+                  <svg class="icon icon-lg" aria-hidden="true"><use href="#i-cpu"></use></svg>
+                  <p>Ask a question about the clinical data.</p>
+                  <small>For example: “How many patients have type 2 diabetes by gender?”</small>
+                </div>
+              </div>
+
+              <form class="agent-form" id="agent-form">
+                <label class="agent-label" for="agent-question">Question</label>
+                <textarea
+                  id="agent-question"
+                  name="question"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="Ask about counts or summaries in the database…"
+                  disabled
+                  required
+                ></textarea>
+                <div class="agent-form-row">
+                  <p class="field-hint">
+                    Follow-ups use the last four answers in this tab only. History is not stored on the server and
+                    clears on reload.
+                  </p>
+                  <button type="submit" class="btn btn-primary" id="btn-agent-ask" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>Ask agent</span>
+                  </button>
+                </div>
+              </form>
+            </article>
+          </section>
+
+          <!-- ===================== RESEARCH ===================== -->
+          <section class="view" data-panel="research" aria-labelledby="research-heading" hidden>
+            <div class="section-head">
+              <div>
+                <h2 id="research-heading">Research answer</h2>
+                <p class="section-sub">Locked cohort question · <code>GET /api/v1/queries/metformin-hba1c</code></p>
+              </div>
+              <span class="chip chip-neutral"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-calendar"></use></svg> Date-shift invariant</span>
+            </div>
+
+            <div class="grid-research">
+              <article class="card">
+                <h3>Locked question</h3>
+                <blockquote class="question-block">
+                  How many patients aged <strong>18 or over</strong> when they started <strong>metformin</strong>, with
+                  <strong>type 2 diabetes</strong>, had at least one <strong>HbA1c above 5.7%</strong> after their first
+                  metformin date?
+                </blockquote>
+
+                <h3>Cohort rules</h3>
+                <ol class="rule-list">
+                  <li><span class="rule-code">first_metformin</span> MIN(<code>start_date</code>) per patient over rows where <code>is_metformin = TRUE</code>.</li>
+                  <li><span class="rule-code">age ≥ 18</span> <code>birth_date ≤ first_metformin − 18 years</code>.</li>
+                  <li><span class="rule-code">type 2 diabetes</span> EXISTS condition with code <code>44054006</code> (any date).</li>
+                  <li><span class="rule-code">HbA1c</span> LOINC <code>4548-4</code>, unit <code>%</code>, finite <code>value_num &gt; 5.7</code>, <code>obs_date &gt; first_metformin</code> (same day excluded).</li>
+                  <li><span class="rule-code">answer</span> <code>COUNT(DISTINCT patient_pseudo)</code>.</li>
+                </ol>
+
+                <div class="callout callout-info">
+                  <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+                  <div>
+                    <strong>Date shifting does not change the answer.</strong>
+                    All comparisons are relative within the same patient, so the same per-patient offset on every date
+                    preserves age and “strictly after” ordering.
+                  </div>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="card-head">
+                  <h3>Execute query</h3>
+                  <span class="chip chip-neutral"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"></use></svg> Audited</span>
+                </div>
+                <p class="section-sub">
+                  One GET request. The server writes an audit row, checks the configured minimum group size, and returns
+                  either the cohort count or a refusal without any numbers.
+                </p>
+                <div class="action-row">
+                  <button type="button" class="btn btn-primary" id="btn-research">
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>Run research query</span>
+                  </button>
+                </div>
+
+                <div id="research-result" class="result-area" aria-live="polite">
+                  <div class="empty-state">
+                    <svg class="icon icon-lg" aria-hidden="true"><use href="#i-activity"></use></svg>
+                    <p>Run the query to see the cohort count.</p>
+                    <small>On the provided dataset this is a single privacy-guarded count.</small>
+                  </div>
+                </div>
+
+                <div class="response-viewer" id="research-response" data-response hidden>
+                  <div class="response-head">
+                    <span class="status-pill is-muted" data-status>—</span>
+                    <span class="response-meta" data-meta></span>
+                    <button type="button" class="btn btn-ghost btn-xs copy-json"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg> Copy JSON</button>
+                  </div>
+                  <pre class="json-block" data-body></pre>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ===================== AGGREGATE ===================== -->
+          <section class="view" data-panel="aggregate" aria-labelledby="aggregate-heading" hidden>
+            <div class="section-head">
+              <div>
+                <h2 id="aggregate-heading">Aggregate explorer</h2>
+                <p class="section-sub">Whitelisted dimensions and filters · <code>POST /api/v1/queries/aggregate</code> · aggregate cells only</p>
+              </div>
+            </div>
+
+            <div class="grid-aggregate">
+              <form class="card" id="aggregate-form" novalidate>
+                <fieldset class="fieldset">
+                  <legend>Group by</legend>
+                  <div class="segmented" role="radiogroup" aria-label="Group by dimension">
+                    <label class="radio-card">
+                      <input type="radio" name="group_by" value="diagnosis" checked />
+                      <span class="radio-title">Diagnosis</span>
+                      <span class="radio-sub">conditions</span>
+                    </label>
+                    <label class="radio-card">
+                      <input type="radio" name="group_by" value="drug" />
+                      <span class="radio-title">Drug</span>
+                      <span class="radio-sub">medications</span>
+                    </label>
+                    <label class="radio-card">
+                      <input type="radio" name="group_by" value="lab" />
+                      <span class="radio-title">Lab</span>
+                      <span class="radio-sub">observations</span>
+                    </label>
+                  </div>
+                  <p class="field-hint" id="group-description"></p>
+                </fieldset>
+
+                <div class="filters-head">
+                  <h3>Filters <span class="optional-tag">optional</span></h3>
+                  <div class="filters-actions">
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-preset"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"></use></svg> Load example</button>
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-clear">Clear</button>
+                  </div>
+                </div>
+                <div class="form-grid" id="aggregate-filters"></div>
+
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary" id="btn-aggregate">
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>Run aggregate query</span>
+                  </button>
+                </div>
+
+                <details class="request-preview">
+                  <summary>Request preview</summary>
+                  <pre class="json-block" id="aggregate-request-preview"></pre>
+                </details>
+              </form>
+
+              <article class="card">
+                <div class="card-head">
+                  <h3>Result</h3>
+                  <span class="chip chip-neutral"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"></use></svg> min cell size enforced</span>
+                </div>
+                <div id="aggregate-result" class="result-area" aria-live="polite">
+                  <div class="empty-state">
+                    <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bars"></use></svg>
+                    <p>Choose a dimension and run a query.</p>
+                    <small>Any cell below the minimum group size refuses the whole query with HTTP 403.</small>
+                  </div>
+                </div>
+                <div class="response-viewer" id="aggregate-response" data-response hidden>
+                  <div class="response-head">
+                    <span class="status-pill is-muted" data-status>—</span>
+                    <span class="response-meta" data-meta></span>
+                    <button type="button" class="btn btn-ghost btn-xs copy-json"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg> Copy JSON</button>
+                  </div>
+                  <pre class="json-block" data-body></pre>
+                </div>
+              </article>
+            </div>
+
+            <div class="callout callout-info callout-wide">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+              <div>
+                <strong>How this stays safe:</strong> table and column names come from a static whitelist; all filter
+                values are bound <code>?</code> parameters; responses contain only <code>key</code>, <code>label</code>
+                and <code>patient_count</code>; validation errors never echo raw input; refused decisions are audited
+                with a static cause.
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== REPORTS ===================== -->
+          <section class="view" data-panel="reports" aria-labelledby="reports-heading" hidden>
+            <div class="section-head">
+              <div>
+                <h2 id="reports-heading">Reports &amp; audit</h2>
+                <p class="section-sub">Read-only counts from <code>/api/v1/ingest/report</code> and <code>/api/v1/quality/report</code></p>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btn-refresh-reports">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Reload reports</span>
+              </button>
+            </div>
+
+            <article class="card">
+              <div class="card-head">
+                <h3>Last ingest run</h3>
+                <span class="chip chip-neutral" id="report-ran-at">—</span>
+              </div>
+              <div id="report-ingest-meta" class="report-meta">
+                <p class="section-sub">Loading ingest metadata…</p>
+              </div>
+              <div class="mini-stats" id="report-ingest-totals">
+                <div class="mini-stat"><span class="mini-label">Rows read</span><strong data-total="read">—</strong></div>
+                <div class="mini-stat"><span class="mini-label">Accepted</span><strong data-total="accepted">—</strong></div>
+                <div class="mini-stat"><span class="mini-label">Rejected</span><strong data-total="rejected">—</strong></div>
+                <div class="mini-stat"><span class="mini-label">Duplicates removed</span><strong data-total="removed">—</strong></div>
+              </div>
+            </article>
+
+            <div class="stats-grid" id="report-accepted">
+              <article class="card stat-card"><p class="stat-label">Patients</p><p class="stat-value" data-stat="patients">—</p></article>
+              <article class="card stat-card"><p class="stat-label">Conditions</p><p class="stat-value" data-stat="conditions">—</p></article>
+              <article class="card stat-card"><p class="stat-label">Medications</p><p class="stat-value" data-stat="medications">—</p></article>
+              <article class="card stat-card"><p class="stat-label">Observations</p><p class="stat-value" data-stat="observations">—</p></article>
+            </div>
+
+            <div class="grid-2">
+              <article class="card">
+                <h3>Ingest issue counts by rule</h3>
+                <p class="section-sub">Static reasons only — never raw cell values.</p>
+                <div id="report-rules" class="table-wrap" aria-live="polite"></div>
+              </article>
+
+              <article class="card">
+                <h3>Query audit summary</h3>
+                <p class="section-sub">Every aggregate &amp; research decision, counts only.</p>
+                <div class="mini-stats mini-stats-3" id="report-audit-totals">
+                  <div class="mini-stat"><span class="mini-label">Total decisions</span><strong data-audit="total">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Allowed</span><strong data-audit="allowed" class="text-ok">—</strong></div>
+                  <div class="mini-stat"><span class="mini-label">Denied</span><strong data-audit="denied" class="text-danger">—</strong></div>
+                </div>
+                <h4 class="subhead">Refusals by cause</h4>
+                <div id="report-audit-causes" class="table-wrap"></div>
+                <h4 class="subhead">Decisions by action</h4>
+                <div id="report-audit-actions" class="table-wrap"></div>
+              </article>
+            </div>
+
+            <div class="grid-2">
+              <details class="card raw-details">
+                <summary>Raw response · /api/v1/ingest/report</summary>
+                <pre class="json-block" id="report-ingest-raw">—</pre>
+              </details>
+              <details class="card raw-details">
+                <summary>Raw response · /api/v1/quality/report</summary>
+                <pre class="json-block" id="report-quality-raw">—</pre>
+              </details>
+            </div>
+          </section>
+
+          <!-- ===================== GUARDRAILS ===================== -->
+          <section class="view" data-panel="guardrails" aria-labelledby="guardrails-heading" hidden>
+            <div class="section-head">
+              <div>
+                <h2 id="guardrails-heading">Guardrails &amp; tests</h2>
+                <p class="section-sub">Exercise rate limits, validation denials and safety behaviour from the browser.</p>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <article class="card">
+                <div class="card-head">
+                  <h3>Rate limit tester</h3>
+                  <span class="chip chip-warning"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-cpu"></use></svg> Consumes budget</span>
+                </div>
+                <p class="section-sub">
+                  Sends sequential requests to <code>GET /api/v1/queries/metformin-hba1c</code>. When the per-client
+                  sliding-window budget (<code>MCDP_RATE_LIMIT_PER_MINUTE</code>, default 60) is exceeded, the API returns
+                  HTTP 429 and writes a denied audit row with cause <code>rate_limited</code>.
+                </p>
+                <div class="inline-form">
+                  <label for="rate-count">Requests to send</label>
+                  <input type="number" id="rate-count" min="1" max="150" value="65" inputmode="numeric" />
+                  <button type="button" class="btn btn-primary" id="btn-rate-test">
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>Start test</span>
+                  </button>
+                </div>
+                <p class="field-hint">Budget is shared with research &amp; aggregate queries and resets after one minute. Allowed requests add audit entries too.</p>
+
+                <div class="progress-box" id="rate-progress" hidden>
+                  <div class="progress-head"><span id="rate-progress-text">Sending…</span><span id="rate-progress-pct">0%</span></div>
+                  <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="rate-progress-bar"><div class="progress-fill" id="rate-progress-fill"></div></div>
+                </div>
+
+                <div id="rate-result" class="result-area" aria-live="polite"></div>
+
+                <div class="response-viewer" id="rate-response" data-response hidden>
+                  <div class="response-head">
+                    <span class="status-pill is-muted" data-status>—</span>
+                    <span class="response-meta" data-meta></span>
+                    <button type="button" class="btn btn-ghost btn-xs copy-json"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg> Copy JSON</button>
+                  </div>
+                  <pre class="json-block" data-body></pre>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="card-head">
+                  <h3>Validation &amp; refusal checks</h3>
+                  <span class="chip chip-neutral"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"></use></svg> Red-team inputs</span>
+                </div>
+                <p class="section-sub">
+                  Send inputs the API must reject safely: unsupported group-by values or injection-like filter values.
+                  Expected response is a static HTTP 422 body without echoing the sentinel, plus an audit row with
+                  cause <code>validation</code>.
+                </p>
+                <div class="action-row action-row-wrap">
+                  <button type="button" class="btn btn-secondary" id="btn-test-group">
+                    <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>Unsupported group_by</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="btn-test-injection">
+                    <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>Injection-like filter</span>
+                  </button>
+                </div>
+                <p class="field-hint">Each request consumes one query-budget slot because the rate limiter runs before validation.</p>
+
+                <details class="request-preview" open>
+                  <summary>Request payload</summary>
+                  <pre class="json-block" id="guard-request-preview">Press a test button to preview the payload.</pre>
+                </details>
+
+                <div id="guard-result" class="result-area" aria-live="polite"></div>
+
+                <div class="response-viewer" id="guard-response" data-response hidden>
+                  <div class="response-head">
+                    <span class="status-pill is-muted" data-status>—</span>
+                    <span class="response-meta" data-meta></span>
+                    <button type="button" class="btn btn-ghost btn-xs copy-json"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg> Copy JSON</button>
+                  </div>
+                  <pre class="json-block" data-body></pre>
+                </div>
+              </article>
+            </div>
+
+            <div class="section-head">
+              <div>
+                <h2>What each guardrail does</h2>
+                <p class="section-sub">Quick reference for the privacy and safety controls verified in the project.</p>
+              </div>
+            </div>
+
+            <div class="feature-grid">
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                <h3>k-anonymity refusal (403)</h3>
+                <p>Any aggregate cell or the research count below <code>MCDP_MIN_GROUP_SIZE</code> refuses the whole query. The body contains no count, no rows and no threshold.</p>
+                <p class="card-foot">Try it with a small fixture DB: <code>pipeline.sh --data api/tests/fixtures/valid</code> then start the API on that DB.</p>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+                <h3>Fail-closed audit</h3>
+                <p>Every aggregate/research decision writes <code>query_audit</code> before returning. Details store only <code>endpoint</code>, <code>group_by</code>, <code>filter_keys</code> and <code>min_group_size</code>.</p>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="reports">View audit report</button>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                <h3>Single-writer lock</h3>
+                <p>The API holds <code>&lt;db&gt;.lock</code> for its lifetime. A second API worker or concurrent pipeline fails fast; DuckDB access is serialized in-process.</p>
+              </article>
+              <article class="card feature-card">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg></span>
+                <h3>Date shifting &amp; quality gate</h3>
+                <p><code>--shift-dates</code> applies a deterministic per-patient offset (±1,825 days) across all files; the research answer stays invariant. Run <code>./scripts/quality.sh</code> for tests + lint gate.</p>
+              </article>
+            </div>
+
+            <div class="callout callout-warning callout-wide">
+              <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+              <div>
+                <strong>Documented demo scope:</strong> complementary-query suppression, narrow-selector rejection before
+                execution, rounding and noise are not implemented. Per-cell minimums and the per-client in-memory rate
+                budget reduce — but do not eliminate — differencing risk.
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="footer">
+          <p>Local demo UI · synthetic data only · no raw identifiers/PHI in responses, logs or audit details.</p>
+        </footer>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/ui/app.js"></script>
+  </body>
+</html>

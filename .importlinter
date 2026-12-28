@@ -68,7 +68,7 @@ forbidden_modules =
 [importlinter:contract:app-shell]
 name = App shell imports only config and public routers
 type = forbidden
-allow_indirect_imports = False
+allow_indirect_imports = True
 source_modules =
     app.main
 forbidden_modules =

@@ -73,7 +73,9 @@ Database schema (DuckDB, pseudonymized):
 SQL contract enforced by the backend:
 - Send exactly one read-only SELECT. No DDL/DML, PRAGMA, ATTACH, COPY, UNION,
   schema prefixes, table functions, file readers, SELECT *, OFFSET, or
-  predicate subqueries. Use CTEs and JOINs for cohorts.
+  predicate subqueries. Use CTEs and JOINs for cohorts. CTEs and derived tables
+  cannot contain aggregates (no COUNT/SUM/AVG inside them); aggregate only in
+  the final SELECT so every output is k-checked.
 - Give every SELECT item an explicit unique alias (`expr AS alias`, including in
   CTEs and derived tables). Every JOIN needs an explicit ON clause.
 - Every final result must contain exactly:
@@ -86,6 +88,8 @@ SQL contract enforced by the backend:
   expr), SUM(numeric), AVG(numeric). No MIN, MAX, median, quantiles, or window
   functions. SUM/AVG arguments must be purely numeric (for example value_num,
   is_metformin, or arithmetic/date-part expressions over numeric values).
+  Aggregate arguments cannot contain CASE, IF, or FILTER; put cohort conditions
+  in WHERE/JOIN so the returned patient_count is checked.
 - Never group or return a pseudonym or raw date. Date ranges in WHERE are fine.
   For date grouping use a derived bucket: YEAR(...), MONTH(...), DAY(...),
   QUARTER(...), WEEK(...), date_trunc(...), date_part(...), extract(...),
@@ -232,7 +236,7 @@ class ClinicalAgentService:
         self._min_group_size = min_group_size
 
     def _register_tool(self) -> None:
-        @self._agent.tool
+        @self._agent.tool(sequential=True)
         async def query_clinical_data(
             ctx: RunContext[AgentDeps],
             sql: Annotated[str, Field(max_length=MAX_SQL_LENGTH)],
@@ -266,6 +270,9 @@ class ClinicalAgentService:
         except TimeoutError as exc:
             self._log_outcome("timeout", deps, started)
             raise AgentProviderError("agent request timed out") from exc
+        except Exception as exc:
+            self._log_outcome("provider_error", deps, started)
+            raise AgentProviderError("agent provider request failed") from exc
         if deps.backend_failed:
             self._log_outcome("database_unavailable", deps, started)
             raise AgentUnavailableError("database is not available")

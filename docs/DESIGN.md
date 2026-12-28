@@ -43,8 +43,9 @@ Four domain pillars with thin shared infrastructure:
 
 ```text
 main.py -> query_api/router.py -> query_api services -> privacy + core
+        -> agent/router.py    -> Pydantic AI + agent SQL guard/runner -> privacy + core
 ingestion/pipeline.py -> normalization + privacy + core -> DuckDB (temp DB + atomic swap)
-privacy/*             -> core only (no normalization/ingestion/query_api)
+privacy/*             -> core only (no normalization/ingestion/query_api/agent)
 normalization/*       -> core only (pure rules, no I/O)
 core/*                -> stdlib + duckdb only
 ```
@@ -182,6 +183,45 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
   suppress complementary small cells across query history; consider bounded rounding/noise;
   periodic manual audit review. Complementary-query suppression, pre-execution narrow-selector
   rejection, rounding and noise are **not implemented** in this demo.
+
+## Clinical data agent (Pydantic AI)
+
+- **Scope:** one agent role, answering questions from the pseudonymized database. Model is chosen
+  in `.env` via `MCDP_AGENT_MODEL` (`openai:`, `anthropic:`, `google:`/`google-gla:`, `deepseek:`);
+  provider keys stay in the SDK-standard environment variables and are never stored in
+  `Settings`, logs or responses. Empty model disables the agent without stopping the API.
+  `MCDP_AGENT_RATE_LIMIT_PER_MINUTE` (default 10) is a separate per-client in-memory budget.
+- **Model output is untrusted input:** the model proposes SQL; `agent/sql_guard.py` parses exactly
+  one statement with sqlglot and accepts only aggregate `SELECT`s over `patients`, `conditions`,
+  `medications`, `observations` (plus non-recursive CTEs/derived SELECTs). It requires an explicit
+  alias per output and a top-level `COUNT(DISTINCT patients.patient_pseudo) AS patient_count`
+  computed by DuckDB. All non-aggregate outputs must match `GROUP BY`; either zero output rows or
+  every returned row is k-checked. Allowed aggregates are `COUNT`, `SUM`, `AVG`; numeric-only
+  arguments for `SUM`/`AVG`. `MIN`/`MAX`/quantiles, windows, file/network functions, table
+  functions, system/audit tables, DDL/DML, unions, predicate/scalar subqueries, `OFFSET`,
+  schema-qualified tables, conditional aggregates (`CASE`/`IF`/`FILTER`), internal CTE
+  aggregates, raw pseudonym output and raw date output/grouping are rejected. Pseudonyms may
+  appear only inside intermediate CTE cohort projections and join-equality keys; raw dates are
+  usable in filters and allowed as coarse buckets (year/quarter/month at most).
+  `HAVING` may not use the patient count or output aliases.
+- **Execution:** `agent/sql_runner.py` opens a short-lived read-only connection with external
+  access and extension loading disabled, under `DB_ACCESS_LOCK`, with row/time/size caps. The
+  query's `patient_count` column is checked row by row; one tiny row rejects the whole result
+  with no count/rows/threshold. Audit is fail-closed before rows return. `query_audit` uses
+  actions `agent_ask` and `agent_sql_query` with only `endpoint`/`min_group_size`; no question,
+  history, SQL, result rows, client address or key is persisted or logged. The model provider
+  does receive the question, bounded browser-supplied history (last four Q/A pairs, size-capped,
+  no server session) and allowed aggregate rows.
+- **Evidence:** the API response includes server-captured SQL attempts, status and allowed result
+  tables; refused attempts carry a reason code only. The UI renders model text, SQL and DB labels
+  through DOM text nodes (no `innerHTML` for model data).
+- **Residual risk:** R10 originally said "no free SQL". This feature intentionally relaxes that
+  with the parser-enforced aggregate gate. k-anonymity still does not prevent differencing across
+  multiple allowed agent queries, and summary statistics (`SUM`/`AVG`) on a k-sized group can
+  reveal attribute information. Prompt injection through DB labels or history cannot escape the
+  guard's capabilities but can mislead the model's prose; evidence tables let the user verify the
+  actual rows. Production hardening would add per-session query budgets and complementary-query
+  suppression.
 
 ## Bonuses
 

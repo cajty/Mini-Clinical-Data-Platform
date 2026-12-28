@@ -41,11 +41,9 @@ ALLOWED = {
         "FROM observations o JOIN patients p ON p.patient_pseudo = o.patient_pseudo "
         "GROUP BY p.gender"
     ),
-    "sum_case_numeric": (
-        f"SELECT p.gender AS gender, "
-        "SUM(CASE WHEN o.value_num > 5.7 THEN 1 ELSE 0 END) AS high_count, "
-        f"{COUNT_EXPR} FROM observations o "
-        "JOIN patients p ON p.patient_pseudo = o.patient_pseudo "
+    "sum_numeric": (
+        f"SELECT p.gender AS gender, SUM(o.value_num) AS total_value, {COUNT_EXPR} "
+        "FROM observations o JOIN patients p ON p.patient_pseudo = o.patient_pseudo "
         "GROUP BY p.gender"
     ),
     "order_limit": (
@@ -59,6 +57,12 @@ ALLOWED = {
     "qualified_patient_pseudo_count": (
         "SELECT p.gender AS gender, count(DISTINCT p.patient_pseudo) AS patient_count "
         "FROM patients p GROUP BY p.gender"
+    ),
+    "avg_from_cte": (
+        "WITH v AS (SELECT o.patient_pseudo AS patient_pseudo, o.value_num AS value_num "
+        "FROM observations o) "
+        f"SELECT p.gender AS gender, AVG(v.value_num) AS avg_value, {COUNT_EXPR} "
+        "FROM patients p JOIN v ON v.patient_pseudo = p.patient_pseudo GROUP BY p.gender"
     ),
 }
 
@@ -141,6 +145,11 @@ REJECTED = {
         f"SELECT c.n AS n, {COUNT_EXPR} FROM patients p JOIN cohort c ON true "
         "GROUP BY c.n"
     ),
+    "cte_small_count_leak": (
+        "WITH small AS (SELECT COUNT(*) AS n FROM conditions c WHERE c.code = 'B') "
+        f"SELECT s.n AS condition_rows, {COUNT_EXPR} FROM patients p CROSS JOIN small s "
+        "GROUP BY s.n"
+    ),
     "raw_date_group": (
         f"SELECT p.birth_date AS birth, {COUNT_EXPR} FROM patients p "
         "GROUP BY p.birth_date"
@@ -213,6 +222,21 @@ REJECTED = {
     "sum_text": (
         f"SELECT p.gender AS gender, SUM(p.gender) AS total, {COUNT_EXPR} "
         "FROM patients p GROUP BY p.gender"
+    ),
+    "sum_case_filter": (
+        f"SELECT p.gender AS gender, "
+        "SUM(CASE WHEN p.race = 'white' THEN 1 ELSE 0 END) AS n, "
+        f"{COUNT_EXPR} FROM patients p GROUP BY p.gender"
+    ),
+    "count_case_filter": (
+        f"SELECT p.gender AS gender, "
+        "COUNT(CASE WHEN p.race = 'white' THEN 1 END) AS n, "
+        f"{COUNT_EXPR} FROM patients p GROUP BY p.gender"
+    ),
+    "count_filter_clause": (
+        f"SELECT p.gender AS gender, "
+        "COUNT(*) FILTER (WHERE p.race = 'white') AS n, "
+        f"{COUNT_EXPR} FROM patients p GROUP BY p.gender"
     ),
     "having_patient_count_alias": (
         f"SELECT p.gender AS gender, {COUNT_EXPR} FROM patients p "

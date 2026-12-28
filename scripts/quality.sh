@@ -55,7 +55,8 @@ for block in bad:
     name = block.get("name", "?")
     filename = block.get("filename", "?")
     lineno = block.get("lineno", "?")
-    print(f"  COMPLEXITY {block['complexity']} > 10: {name} ({filename}:{lineno})")
+    complexity = block["complexity"]
+    print(f"  COMPLEXITY {complexity} > 10: {name} ({filename}:{lineno})")
 if bad:
     sys.exit(1)
 '

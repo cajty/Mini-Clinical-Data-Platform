@@ -14,6 +14,8 @@ ENV_NAMES = (
     "MCDP_HMAC_KEY",
     "MCDP_MIN_GROUP_SIZE",
     "MCDP_RATE_LIMIT_PER_MINUTE",
+    "MCDP_AGENT_MODEL",
+    "MCDP_AGENT_RATE_LIMIT_PER_MINUTE",
 )
 
 
@@ -23,6 +25,8 @@ def test_reads_exact_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MCDP_HMAC_KEY", "test-only-key")
     monkeypatch.setenv("MCDP_MIN_GROUP_SIZE", "12")
     monkeypatch.setenv("MCDP_RATE_LIMIT_PER_MINUTE", "7")
+    monkeypatch.setenv("MCDP_AGENT_MODEL", "anthropic:claude-sonnet-4-5")
+    monkeypatch.setenv("MCDP_AGENT_RATE_LIMIT_PER_MINUTE", "4")
 
     settings = Settings.from_env()
 
@@ -31,6 +35,8 @@ def test_reads_exact_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.hmac_key == "test-only-key"
     assert settings.min_group_size == 12
     assert settings.rate_limit_per_minute == 7
+    assert settings.agent_model == "anthropic:claude-sonnet-4-5"
+    assert settings.agent_rate_limit_per_minute == 4
     assert not hasattr(settings, "db_dsn")
     assert not hasattr(settings, "db_host")
 
@@ -46,6 +52,8 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.hmac_key == ""
     assert settings.min_group_size == 10
     assert settings.rate_limit_per_minute == 60
+    assert settings.agent_model == ""
+    assert settings.agent_rate_limit_per_minute == 10
 
 
 def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,8 +74,28 @@ def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
         {"min_group_size": 0},
         {"rate_limit_per_minute": 0},
         {"db_path": Path("   ")},
+        {"agent_rate_limit_per_minute": 0},
+        {"agent_model": "bogus:model"},
+        {"agent_model": "openai"},
+        {"agent_model": "openai:"},
+        {"agent_model": ":model"},
+        {"agent_model": "openai:bad model"},
     ],
 )
 def test_invalid_settings_rejected(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         Settings(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "openai:gpt-4.1-mini",
+        "anthropic:claude-sonnet-4-5",
+        "google:gemini-2.5-flash",
+        "google-gla:gemini-2.5-flash",
+        "deepseek:deepseek-chat",
+    ],
+)
+def test_supported_agent_model_strings(model: str) -> None:
+    assert Settings(agent_model=model).agent_model == model

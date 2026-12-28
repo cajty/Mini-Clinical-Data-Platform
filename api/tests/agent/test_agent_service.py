@@ -74,20 +74,11 @@ def _ask(service: ClinicalAgentService, **kwargs: object) -> object:
 
 
 def test_tool_call_returns_answer_and_evidence(agent_db: Path) -> None:
-    def model(_messages: object, _info: object) -> ModelResponse:
-        return _tool_call(GOOD_SQL) if not calls else _text("Three female and three male patients.")
-        # pragma: no cover - set by closure below
-
-    calls: list[object] = []
-
     def scripted(messages: object, _info: object) -> ModelResponse:
-        returned = _tool_return(messages)  # type: ignore[arg-type]
-        if returned is None:
-            calls.append("tool")
+        if _tool_return(messages) is None:  # type: ignore[arg-type]
             return _tool_call(GOOD_SQL)
         return _text("Three female and three male patients.")
 
-    del model
     response = _ask(_service(agent_db, scripted))
     assert response.answer == "Three female and three male patients."
     assert len(response.queries) == 1
@@ -219,11 +210,16 @@ def test_logs_do_not_contain_question_or_sql(
     assert any(fields.get("outcome") == "ok" for _, fields in records)
 
 
-def test_provider_errors_are_app_errors(agent_db: Path) -> None:
+def test_tool_call_limit_is_enforced(agent_db: Path) -> None:
     def scripted(_messages: object, _info: object) -> ModelResponse:
         return _tool_call(GOOD_SQL)
 
-    del scripted
-    # AgentProviderError/UnavailableError inherit AppError so FastAPI maps them.
-    assert issubclass(AgentProviderError, AppError)
-    assert issubclass(AgentUnavailableError, AppError)
+    with pytest.raises(AgentProviderError):
+        _ask(_service(agent_db, scripted))
+
+
+def test_google_gla_alias_is_normalised() -> None:
+    from app.agent.service import _normalise_model_name
+
+    assert _normalise_model_name("google-gla:gemini-2.5-flash") == "google:gemini-2.5-flash"
+    assert _normalise_model_name("openai:gpt-4.1-mini") == "openai:gpt-4.1-mini"
