@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "PLAN.md",
+                "file": "AI_LOG.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "PLAN"
+              "title": "AI_LOG"
             }
           }
         ]
@@ -102,7 +102,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "PLAN.md",
+                "file": "AI_LOG.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -121,7 +121,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "PLAN.md",
+                "file": "AI_LOG.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -164,7 +164,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "PLAN.md",
+                "file": "AI_LOG.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -193,21 +193,22 @@
   },
   "active": "ccff75411282c136",
   "lastOpenFiles": [
-    "CODE_QUALITY.md.tmp.1672065.c31207820ee6",
-    "PRODUCT_REQUIREMENTS.md",
-    "CODE_QUALITY.md.tmp.1672065.5bb3bc1f0598",
-    "CODE_QUALITY.md.tmp.1672065.a264d485ce9a",
-    "CODE_QUALITY.md.tmp.1672065.de15d9ffafde",
-    "CODE_QUALITY.md.tmp.1672065.2b678fb23982",
-    "CODE_QUALITY.md.tmp.1672065.04ecbedd3cb0",
-    "Home.md.tmp.1672065.abaf19ffabe9",
-    "PLAN.md",
-    "PLAN.md.tmp.1672065.c73788df9d30",
-    "REUSE_MAP.md",
-    "PRODUCT_REQUIREMENTS.md.tmp.1672065.162ffad66828",
-    "PRODUCT_REQUIREMENTS.md.tmp.1672065.0bb46017d796",
-    "PRODUCT_REQUIREMENTS.md.tmp.1672065.ee1415fe3d02",
+    "Home.md",
     "CODE_QUALITY.md",
-    "Home.md"
+    "DESIGN.md",
+    "REUSE_MAP.md",
+    "QUIZ.md",
+    "PLAN.md",
+    "Home.md.tmp.1672065.e784124cf17e",
+    "QUIZ.md.tmp.1672065.917aafa87bb7",
+    "database-schema.drawio",
+    "pipeline-flow.drawio",
+    "pipeline-flow.drawio.tmp.1672065.fc8f62b7e78d",
+    "PLAN.md.tmp.1672065.0ced56e96ec2",
+    "CODE_QUALITY.md.tmp.1672065.76f4d0c26fa4",
+    "Home.md.tmp.1672065.aa75a993f628",
+    "REUSE_MAP.md.tmp.1672065.7e6e45b2c419",
+    "AI_LOG.md.tmp.1672065.d3934da30aff",
+    "PRODUCT_REQUIREMENTS.md"
   ]
 }

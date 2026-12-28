@@ -1,0 +1,395 @@
+<mxfile host="65bd71144e">
+    <diagram id="ingestion-pipeline" name="1 · Ingestion Pipeline">
+        <mxGraphModel dx="961" dy="460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1630" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="p1title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;" value="&lt;b&gt;Mini Clinical Data Platform — Ingestion Pipeline&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="44" width="1620" x="40" y="16" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1sub" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" value="scripts/pipeline.sh → app.ingestion.cli → run_pipeline() · 4 CSV files → one pseudonymized DuckDB file · DuckDB DDL schema · atomic file replace" vertex="1">
+                    <mxGeometry height="26" width="1620" x="40" y="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1secA" collapsed="1" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;swimlaneFillColor=#f8fbff;rounded=1;arcSize=3;" value="1 · Sources &amp; entry" vertex="1">
+                    <mxGeometry height="34" width="170" x="40" y="95" as="geometry">
+                        <mxRectangle height="760" width="360" x="40" y="95" as="alternateBounds"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="p1a1" parent="p1secA" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;4 raw CSV files&lt;/b&gt;&lt;br&gt;patients.csv · conditions.csv&lt;br&gt;medications.csv · observations.csv&lt;br&gt;(synthetic Coherent Data Set)" vertex="1">
+                    <mxGeometry height="84" width="300" x="30" y="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1a2" parent="p1secA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="scripts/pipeline.sh&lt;br&gt;loads .env · passes --reset" vertex="1">
+                    <mxGeometry height="64" width="300" x="30" y="169" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1a3" parent="p1secA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;app.ingestion.cli&lt;/b&gt;&lt;br&gt;Settings.from_env()&lt;br&gt;--data · --db-path · --shift-dates" vertex="1">
+                    <mxGeometry height="76" width="300" x="30" y="263" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1a4" parent="p1secA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;run_pipeline()&lt;/b&gt;&lt;br&gt;_resolve_sources(): paths + required&lt;br&gt;header check before any DB write" vertex="1">
+                    <mxGeometry height="80" width="300" x="30" y="369" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1a5" parent="p1secA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;process_lock(&amp;lt;db&amp;gt;.lock)&lt;/b&gt;&lt;br&gt;exclusive, non-blocking flock&lt;br&gt;fails fast if API holds lock" vertex="1">
+                    <mxGeometry height="84" width="300" x="30" y="479" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1a6" parent="p1secA" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;File order matters&lt;/b&gt;&lt;br&gt;1 · patients → builds known_patients&lt;br&gt;2 · conditions&lt;br&gt;3 · medications&lt;br&gt;4 · observations&lt;br&gt;FK guard: patient must exist" vertex="1">
+                    <mxGeometry height="120" width="300" x="30" y="595" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eA1" edge="1" parent="p1secA" source="p1a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1a2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eA2" edge="1" parent="p1secA" source="p1a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1a3">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eA3" edge="1" parent="p1secA" source="p1a3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1a4">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eA4" edge="1" parent="p1secA" source="p1a4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1a5">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1secB" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;swimlaneFillColor=#f8fbff;rounded=1;arcSize=3;" value="2 · Temp database &amp; schema" vertex="1">
+                    <mxGeometry height="760" width="360" x="430" y="95" as="geometry">
+                        <mxRectangle height="34" width="230" x="430" y="95" as="alternateBounds"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="p1b1" parent="p1secB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;prepare_database()&lt;/b&gt;&lt;br&gt;remove stale &amp;lt;db&amp;gt;.tmp&lt;br&gt;connect_write(temp)" vertex="1">
+                    <mxGeometry height="80" width="300" x="30" y="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1b2" parent="p1secB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;load_schema()&lt;/b&gt;&lt;br&gt;db/schema/001_ingest_and_query_audit.sql&lt;br&gt;db/schema/002_clinical.sql" vertex="1">
+                    <mxGeometry height="80" width="300" x="30" y="165" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1b3" parent="p1secB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;_verify_schema_has_no_phi()&lt;/b&gt;&lt;br&gt;scan_for_phi(schema columns)&lt;br&gt;allowlist columns only" vertex="1">
+                    <mxGeometry height="76" width="300" x="30" y="275" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1b4" parent="p1secB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" value="&lt;b&gt;BEGIN TRANSACTION&lt;/b&gt;&lt;br&gt;clinical tables: patients · conditions ·&lt;br&gt;medications · observations&lt;br&gt;audit: ingest_runs · ingest_issues · query_audit" vertex="1">
+                    <mxGeometry height="80" width="300" x="30" y="373" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1b5" parent="p1secB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;Process all 4 files → §3&lt;/b&gt;&lt;br&gt;per-row rule chain&lt;br&gt;batches of 5,000 via DuckDB Appender" vertex="1">
+                    <mxGeometry height="90" width="300" x="30" y="483" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1b6" parent="p1secB" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;Failure path&lt;/b&gt;&lt;br&gt;rollback transaction · close connection&lt;br&gt;delete temp DB + WAL · release lock&lt;br&gt;existing target DB stays untouched" vertex="1">
+                    <mxGeometry height="110" width="300" x="30" y="605" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eB1" edge="1" parent="p1secB" source="p1b1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1b2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eB2" edge="1" parent="p1secB" source="p1b2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1b3">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eB3" edge="1" parent="p1secB" source="p1b3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1b4">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eB4" edge="1" parent="p1secB" source="p1b4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1b5">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eAB" edge="1" parent="1" source="p1a5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p1b1" value="lock held">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1secC" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=14;fontStyle=1;swimlaneFillColor=#fffdf7;rounded=1;arcSize=3;" value="3 · Per-row rule chain (applied to every data row)" vertex="1">
+                    <mxGeometry height="1170" width="420" x="820" y="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c1" parent="p1secC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;arcSize=10;" value="&lt;b&gt;iter_csv_rows(file)&lt;/b&gt;&lt;br&gt;row_number = 1-based data row" vertex="1">
+                    <mxGeometry height="58" width="300" x="60" y="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c2" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;malformed_row?&lt;/b&gt;&lt;br&gt;cell count ≠ checked header" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="135" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c3" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;missing_required?&lt;/b&gt;&lt;br&gt;blank required field" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="243" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c4" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;invalid_date?&lt;/b&gt;&lt;br&gt;blank · impossible · naive&lt;br&gt;non-ISO-8601" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="351" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c5" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;unknown_patient?&lt;/b&gt;&lt;br&gt;not among accepted patients" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="459" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c6" parent="p1secC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;arcSize=10;" value="&lt;b&gt;Privacy transform&lt;/b&gt;&lt;br&gt;strip_phi() allowlist — drop PHI columns&lt;br&gt;HMAC-SHA256 → PAT-… · ENC-… pseudonyms&lt;br&gt;no pseudonym map cached" vertex="1">
+                    <mxGeometry height="72" width="300" x="60" y="567" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c7" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;drug / unit / value invalid?&lt;/b&gt;&lt;br&gt;unit_mismatch · non_numeric_value" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="661" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c8" parent="p1secC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;arcSize=10;dashed=1;" value="&lt;b&gt;--shift-dates (opt-in)&lt;/b&gt;&lt;br&gt;per-patient offset ±1,825 days&lt;br&gt;SHA-256(&quot;shift:&quot; + patient_pseudo)" vertex="1">
+                    <mxGeometry height="72" width="300" x="60" y="769" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c9" parent="p1secC" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="&lt;b&gt;duplicate_row?&lt;/b&gt;&lt;br&gt;SHA-256 canonical row fingerprint" vertex="1">
+                    <mxGeometry height="86" width="300" x="60" y="863" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1c10" parent="p1secC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;arcSize=10;" value="&lt;b&gt;Accept row&lt;/b&gt;&lt;br&gt;batch append (flush every 5,000)&lt;br&gt;DuckDB Appender → clinical table" vertex="1">
+                    <mxGeometry height="76" width="300" x="60" y="971" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC1" edge="1" parent="p1secC" source="p1c1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC2" edge="1" parent="p1secC" source="p1c2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c3" value="no">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC3" edge="1" parent="p1secC" source="p1c3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c4" value="no">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC4" edge="1" parent="p1secC" source="p1c4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c5" value="no">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC5" edge="1" parent="p1secC" source="p1c5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c6" value="no">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC6" edge="1" parent="p1secC" source="p1c6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1c7">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC7" edge="1" parent="p1secC" source="p1c7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c8" value="valid">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC8" edge="1" parent="p1secC" source="p1c8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" target="p1c9" value="on / bypass">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eC9" edge="1" parent="p1secC" source="p1c9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" target="p1c10" value="not duplicate">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eBC" edge="1" parent="1" source="p1b5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p1c1" value="for each of 4 files">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1secD" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;fontStyle=1;swimlaneFillColor=#fffafa;rounded=1;arcSize=3;" value="4 · Issue ledger &amp; counters" vertex="1">
+                    <mxGeometry height="1170" width="380" x="1280" y="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1d1" parent="p1secD" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;ingest_issues&lt;/b&gt; (DuckDB)&lt;br&gt;source_file · row_number · rule&lt;br&gt;reason · action · row_ref" vertex="1">
+                    <mxGeometry height="100" width="320" x="30" y="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1d2" parent="p1secD" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;Static reasons — never raw cell values&lt;/b&gt;&lt;br&gt;• malformed_row → row shape does not match header&lt;br&gt;• missing_required → missing required field: &amp;lt;names&amp;gt;&lt;br&gt;• invalid_date → invalid date field: &amp;lt;name&amp;gt;&lt;br&gt;• unknown_patient → patient reference not found&lt;br&gt;• unit_mismatch → unit does not match canonical LOINC unit&lt;br&gt;• non_numeric_value → registered lab value is not numeric&lt;br&gt;• duplicate_row → canonical row already seen (removed)" vertex="1">
+                    <mxGeometry height="260" width="320" x="30" y="205" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1d3" parent="p1secD" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;row_ref&lt;/b&gt; = SHA-256(source_file, row_number)&lt;br&gt;&lt;br&gt;&lt;b&gt;Counters per file&lt;/b&gt;&lt;br&gt;read · accepted · rejected · removed&lt;br&gt;+ per-rule counts" vertex="1">
+                    <mxGeometry height="120" width="320" x="30" y="495" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1d4" parent="p1secD" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;Clinical rule highlights&lt;/b&gt;&lt;br&gt;• Dates: YYYY-MM-DD or aware ISO-8601 →&lt;br&gt;  UTC calendar DATE; invalid optional dates rejected&lt;br&gt;• Drugs: trim / lowercase / collapse spaces;&lt;br&gt;  standalone token &lt;i&gt;metformin&lt;/i&gt; → is_metformin&lt;br&gt;• Units: 112 canonical LOINC units;&lt;br&gt;  HbA1c 4548-4 must be %&lt;br&gt;• Duplicates: first occurrence kept, later removed" vertex="1">
+                    <mxGeometry height="175" width="320" x="30" y="640" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1d5" parent="p1secD" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;Ledger writes&lt;/b&gt;&lt;br&gt;Rejected rows never enter batches.&lt;br&gt;Duplicate rows are logged with action=removed.&lt;br&gt;Issues flushed at end of each file;&lt;br&gt;row_ref keeps raw identifiers out of the DB." vertex="1">
+                    <mxGeometry height="140" width="320" x="30" y="840" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR2" edge="1" parent="1" source="p1c2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.15;" target="p1d1" value="reject">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR3" edge="1" parent="1" source="p1c3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" target="p1d1" value="reject">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR4" edge="1" parent="1" source="p1c4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.45;" target="p1d1" value="reject">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR5" edge="1" parent="1" source="p1c5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.6;" target="p1d1" value="reject">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR7" edge="1" parent="1" source="p1c7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" target="p1d1" value="reject">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eR9" edge="1" parent="1" source="p1c9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.9;" target="p1d1" value="remove">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1secE" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;swimlaneFillColor=#f9fdf8;rounded=1;arcSize=3;" value="5 · Finalize, atomic swap &amp; report" vertex="1">
+                    <mxGeometry height="300" width="1620" x="40" y="1290" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e1" parent="p1secE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" value="&lt;b&gt;record_ingest_run()&lt;/b&gt;&lt;br&gt;source_files · totals · rule_counts&lt;br&gt;→ ingest_runs" vertex="1">
+                    <mxGeometry height="90" width="230" x="25" y="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e2" parent="p1secE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" value="&lt;b&gt;create_indexes()&lt;/b&gt;&lt;br&gt;after bulk load" vertex="1">
+                    <mxGeometry height="90" width="190" x="270" y="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e3" parent="p1secE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" value="&lt;b&gt;COMMIT&lt;/b&gt;&lt;br&gt;transaction" vertex="1">
+                    <mxGeometry height="90" width="150" x="475" y="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e4" parent="p1secE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" value="&lt;b&gt;CHECKPOINT&lt;/b&gt; · close()&lt;br&gt;remove temp WAL +&lt;br&gt;stale target WAL" vertex="1">
+                    <mxGeometry height="90" width="230" x="640" y="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e5" parent="p1secE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" value="&lt;b&gt;os.replace(&amp;lt;db&amp;gt;.tmp, target)&lt;/b&gt;&lt;br&gt;atomic swap&lt;br&gt;failure leaves previous DB intact" vertex="1">
+                    <mxGeometry height="90" width="250" x="885" y="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e6" parent="p1secE" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;Output: mcdp.duckdb&lt;/b&gt;&lt;br&gt;patients · conditions · medications · observations&lt;br&gt;ingest_runs · ingest_issues · query_audit" vertex="1">
+                    <mxGeometry height="100" width="300" x="1150" y="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e7" parent="p1secE" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;Rollback path&lt;/b&gt;: on any exception → ROLLBACK · close connection · delete temp DB + WAL · release lock → previous DB untouched." vertex="1">
+                    <mxGeometry height="85" width="880" x="25" y="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1e8" parent="p1secE" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" value="&lt;b&gt;CLI report&lt;/b&gt;: format_ingest_report() prints read / accepted / rejected / removed per file and per-rule counts to stdout. run_pipeline() returns the report dict and CLI exits 0." vertex="1">
+                    <mxGeometry height="85" width="650" x="925" y="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eE1" edge="1" parent="p1secE" source="p1e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1e2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eE2" edge="1" parent="p1secE" source="p1e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1e3">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eE3" edge="1" parent="p1secE" source="p1e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1e4">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eE4" edge="1" parent="p1secE" source="p1e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1e5">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eE5" edge="1" parent="p1secE" source="p1e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" target="p1e6">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1eCE" edge="1" parent="1" source="p1c10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="p1e1" value="all 4 files processed">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="query-api-flow" name="2 · Query API Flow">
+        <mxGraphModel dx="1700" dy="1300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1300" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="p2title" value="&lt;b&gt;Mini Clinical Data Platform — Query API Flow&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="16" width="1620" height="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2sub" value="FastAPI single worker · read-only DuckDB access · aggregate-only responses · rate limiting · k-anonymity refusal · fail-closed query_audit" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="58" width="1620" height="26" as="geometry"/>
+                </mxCell>
+                <!-- Startup -->
+                <mxCell id="p2secS" value="Startup · lifespan() — scripts/api.sh → uvicorn app.main:app (1 worker, 127.0.0.1:18080)" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#b1ddf0;strokeColor=#10739e;fontSize=14;fontStyle=1;swimlaneFillColor=#f7fcfe;rounded=1;arcSize=3;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="90" width="1620" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2s1" value="&lt;b&gt;scripts/api.sh&lt;/b&gt; → uvicorn app.main:app&lt;br&gt;single worker · MCDP_PUBLIC_PORT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#b1ddf0;strokeColor=#10739e;fontSize=11;arcSize=10;" vertex="1" parent="p2secS">
+                    <mxGeometry x="30" y="45" width="300" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2s2" value="&lt;b&gt;process_lock(&amp;lt;db&amp;gt;.lock)&lt;/b&gt;&lt;br&gt;held for API lifetime · single owner" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#b1ddf0;strokeColor=#10739e;fontSize=11;arcSize=10;" vertex="1" parent="p2secS">
+                    <mxGeometry x="370" y="45" width="340" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2s3" value="&lt;b&gt;connect_read_only(db)&lt;/b&gt;&lt;br&gt;verify DB is available; close" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#b1ddf0;strokeColor=#10739e;fontSize=11;arcSize=10;" vertex="1" parent="p2secS">
+                    <mxGeometry x="750" y="45" width="340" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2s4" value="&lt;b&gt;ClientRateLimiter(MCDP_RATE_LIMIT_PER_MINUTE=60)&lt;/b&gt;&lt;br&gt;in-memory sliding window · ephemeral client hash · single worker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#b1ddf0;strokeColor=#10739e;fontSize=11;arcSize=10;" vertex="1" parent="p2secS">
+                    <mxGeometry x="1130" y="45" width="470" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eS1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secS" source="p2s1" target="p2s2">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eS2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secS" source="p2s2" target="p2s3">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eS3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secS" source="p2s3" target="p2s4">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <!-- Row A: aggregate -->
+                <mxCell id="p2secA" value="POST /api/v1/queries/aggregate · aggregate_query() · whitelisted dimensions: diagnosis | drug | lab" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;swimlaneFillColor=#f9fdf8;rounded=1;arcSize=3;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="250" width="1620" height="390" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2reqA" value="Client&lt;br&gt;HTTP request" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="20" y="70" width="120" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2ar" value="&lt;b&gt;rate budget ok?&lt;/b&gt;&lt;br&gt;≤ 60 / min / client" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="p2secA">
+                    <mxGeometry x="170" y="60" width="230" height="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2av" value="&lt;b&gt;Pydantic payload check&lt;/b&gt;&lt;br&gt;group_by + filters shape&lt;br&gt;RequestValidationError → 422" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="445" y="68" width="240" height="74" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2vw" value="&lt;b&gt;static whitelist ok?&lt;/b&gt;&lt;br&gt;group_by ∈ {diagnosis, drug, lab}&lt;br&gt;filter keys + values valid" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="p2secA">
+                    <mxGeometry x="720" y="60" width="250" height="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2sql" value="&lt;b&gt;build_aggregate_sql()&lt;/b&gt;&lt;br&gt;static table/column fragments&lt;br&gt;bound ? params only&lt;br&gt;COUNT(DISTINCT patient_pseudo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="1005" y="68" width="250" height="74" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2kg" value="&lt;b&gt;k-anonymity ok?&lt;/b&gt;&lt;br&gt;every cell ≥ MCDP_MIN_GROUP_SIZE (10)&lt;br&gt;any cell below → whole query refused" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="p2secA">
+                    <mxGeometry x="1290" y="50" width="300" height="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2rl" value="&lt;b&gt;429 rate_limited&lt;/b&gt;&lt;br&gt;{error, reason}&lt;br&gt;audit denied · cause=rate_limited" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="165" y="215" width="250" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2val" value="&lt;b&gt;422 invalid request (static)&lt;/b&gt;&lt;br&gt;no raw input echoed&lt;br&gt;whitelist failure audited denied · cause=validation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="555" y="215" width="300" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2kref" value="&lt;b&gt;403 privacy_refusal&lt;/b&gt;&lt;br&gt;count below minimum group size&lt;br&gt;audit denied · cause=k_anonymity · no count/threshold" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="1290" y="195" width="300" height="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2kok" value="&lt;b&gt;200 OK · audit allowed&lt;/b&gt;&lt;br&gt;{group_by, rows: [{key, label, patient_count}]}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" vertex="1" parent="p2secA">
+                    <mxGeometry x="1290" y="285" width="300" height="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secA" source="p2reqA" target="p2ar">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA2" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="p2secA" source="p2ar" target="p2av">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA3" value="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="p2secA" source="p2av" target="p2vw">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA4" value="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="p2secA" source="p2vw" target="p2sql">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secA" source="p2sql" target="p2kg">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA6" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secA" source="p2ar" target="p2rl">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eVA1" value="invalid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secA" source="p2av" target="p2val">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eVA2" value="denied" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.75;entryY=0;" edge="1" parent="p2secA" source="p2vw" target="p2val">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA7" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secA" source="p2kg" target="p2kref">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eA8" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#82b366;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#82b366;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secA" source="p2kg" target="p2kok">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <!-- Row B: research -->
+                <mxCell id="p2secB" value="GET /api/v1/queries/metformin-hba1c · research_metformin_hba1c() · locked research question · shares the same rate limiter" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;swimlaneFillColor=#f9fdf8;rounded=1;arcSize=3;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="665" width="1620" height="310" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2reqB" value="Client&lt;br&gt;HTTP GET" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" vertex="1" parent="p2secB">
+                    <mxGeometry x="20" y="60" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2br" value="&lt;b&gt;rate budget ok?&lt;/b&gt;&lt;br&gt;shared limiter" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="p2secB">
+                    <mxGeometry x="170" y="45" width="230" height="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2bsql" value="&lt;b&gt;run_research() — locked cohort SQL&lt;/b&gt;&lt;br&gt;first_metformin = MIN(start_date) over is_metformin&lt;br&gt;age ≥ 18 at first metformin · type 2 code 44054006&lt;br&gt;HbA1c 4548-4 = % · value_num &amp;gt; 5.7 · obs_date &amp;gt; first_date&lt;br&gt;COUNT(DISTINCT patient_pseudo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;arcSize=10;" vertex="1" parent="p2secB">
+                    <mxGeometry x="445" y="42" width="390" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2bg" value="&lt;b&gt;k-anonymity ok?&lt;/b&gt;&lt;br&gt;count ≥ 10" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="p2secB">
+                    <mxGeometry x="875" y="35" width="300" height="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2b429" value="&lt;b&gt;429 rate_limited&lt;/b&gt;&lt;br&gt;{error, reason}&lt;br&gt;audit denied · cause=rate_limited" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;arcSize=10;" vertex="1" parent="p2secB">
+                    <mxGeometry x="165" y="180" width="250" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2bref" value="&lt;b&gt;403 privacy_refusal&lt;/b&gt;&lt;br&gt;count below minimum group size&lt;br&gt;audit denied · cause=k_anonymity" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;arcSize=10;" vertex="1" parent="p2secB">
+                    <mxGeometry x="860" y="180" width="280" height="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2bok" value="&lt;b&gt;200 OK · audit allowed&lt;/b&gt;&lt;br&gt;{&quot;count&quot;: N} · full dataset answer = 66" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;arcSize=10;" vertex="1" parent="p2secB">
+                    <mxGeometry x="1195" y="50" width="370" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secB" source="p2reqB" target="p2br">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB2" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="p2secB" source="p2br" target="p2bsql">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#333333;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="p2secB" source="p2bsql" target="p2bg">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB4" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secB" source="p2br" target="p2b429">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB5" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#b85450;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#b85450;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="p2secB" source="p2bg" target="p2bref">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2eB6" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#82b366;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#82b366;labelBackgroundColor=#ffffff;" edge="1" parent="p2secB" source="p2bg" target="p2bok">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <!-- Row C: reports & audit -->
+                <mxCell id="p2secC" value="Reporting endpoints (counts only · read-only · not rate-limited) &amp; audit ledger" style="swimlane;whiteSpace=wrap;html=1;startSize=34;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;swimlaneFillColor=#fffdf5;rounded=1;arcSize=3;" vertex="1" parent="1">
+                    <mxGeometry x="40" y="995" width="1620" height="260" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2c1" value="&lt;b&gt;GET /api/v1/ingest/report&lt;/b&gt;&lt;br&gt;last ingest metadata (ingest_runs)&lt;br&gt;accepted table counts&lt;br&gt;issue counts per rule" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;arcSize=10;" vertex="1" parent="p2secC">
+                    <mxGeometry x="30" y="65" width="330" height="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2c2" value="&lt;b&gt;GET /api/v1/quality/report&lt;/b&gt;&lt;br&gt;ingest rule counts +&lt;br&gt;query_audit allowed/denied totals&lt;br&gt;refusals by cause · counts per action" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;arcSize=10;" vertex="1" parent="p2secC">
+                    <mxGeometry x="400" y="65" width="330" height="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2c3" value="&lt;b&gt;query_audit&lt;/b&gt; (DuckDB)&lt;br&gt;action · result (allowed/denied) · cause&lt;br&gt;details JSON whitelist: endpoint · group_by ·&lt;br&gt;filter_keys · min_group_size" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="p2secC">
+                    <mxGeometry x="770" y="55" width="400" height="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2c4" value="&lt;b&gt;Fail-closed auditing&lt;/b&gt;&lt;br&gt;Every aggregate/research decision writes query_audit&lt;br&gt;before returning. No filter values, counts, raw IDs or&lt;br&gt;client address stored. DB_ACCESS_LOCK (RLock) serializes&lt;br&gt;read connections and short audit-write connections." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;verticalAlign=middle;" vertex="1" parent="p2secC">
+                    <mxGeometry x="1205" y="55" width="385" height="110" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

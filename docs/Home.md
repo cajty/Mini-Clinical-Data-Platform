@@ -7,7 +7,7 @@ tags:
   - moc
 date: 2026-12-27
 ---
-
+ 
 # Mini Clinical Data Platform — Docs
 
 Obsidian vault for project documentation. Vault root: `docs/`.
@@ -20,6 +20,7 @@ Obsidian vault for project documentation. Vault root: `docs/`.
 - [[CODE_QUALITY|Code quality report]] — pylint, radon, vulture, import-linter results and per-phase gate history.
 - [[REUSE_MAP|Reuse map]] — what was reused from HK2026, what changed, and remaining follow-ups.
 - [[AI_LOG|AI log]] — declare AI tools used and what was checked.
+- [[QUIZ|Quiz — 100 questions]] — codebase quiz with collapsed answers.
 
 ## Quick links
 
