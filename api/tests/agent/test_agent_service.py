@@ -245,3 +245,81 @@ def test_privacy_refusal_retry_cap(agent_db: Path) -> None:
     assert response.answer == "That breakdown cannot be reported safely."
     assert len(response.queries) == 3
     assert all(item.reason == "privacy_refusal" for item in response.queries)
+
+
+def test_get_query_skill_tool(agent_db: Path) -> None:
+    seen: dict[str, object] = {}
+
+    def scripted(messages: object, _info: object) -> ModelResponse:
+        returned = _tool_return(messages)  # type: ignore[arg-type]
+        if returned is None:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="get_query_skill",
+                        args=json.dumps({"topic": "recipes"}),
+                    )
+                ]
+            )
+        seen["content"] = getattr(returned, "content")
+        return _text("Skill loaded.")
+
+    response = _ask(_service(agent_db, scripted))
+    content = seen["content"]
+    assert isinstance(content, dict)
+    assert content["topic"] == "recipes"
+    assert any(item["name"] == "first_metformin_hba1c" for item in content["content"])
+    assert response.queries == []
+
+
+def test_run_query_recipe_tool(agent_db: Path) -> None:
+    def scripted(messages: object, _info: object) -> ModelResponse:
+        returned = _tool_return(messages)  # type: ignore[arg-type]
+        if returned is None:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="run_query_recipe",
+                        args=json.dumps(
+                            {"recipe": "patient_counts", "breakdown_by": "gender"}
+                        ),
+                    )
+                ]
+            )
+        return _text("Three female and three male patients.")
+
+    response = _ask(_service(agent_db, scripted))
+    assert response.answer == "Three female and three male patients."
+    assert len(response.queries) == 1
+    evidence = response.queries[0]
+    assert evidence.status == "allowed"
+    assert "FROM patients p" in evidence.sql
+    assert evidence.rows == [
+        {"gender": "F", "patient_count": 3},
+        {"gender": "M", "patient_count": 3},
+    ]
+
+
+def test_invalid_recipe_observation(agent_db: Path) -> None:
+    seen: dict[str, object] = {}
+
+    def scripted(messages: object, _info: object) -> ModelResponse:
+        returned = _tool_return(messages)  # type: ignore[arg-type]
+        if returned is None:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="run_query_recipe",
+                        args=json.dumps({"recipe": "condition_cohort"}),
+                    )
+                ]
+            )
+        seen["content"] = getattr(returned, "content")
+        return _text("Need a condition code.")
+
+    response = _ask(_service(agent_db, scripted))
+    content = seen["content"]
+    assert isinstance(content, dict)
+    assert content["reason"] == "invalid_recipe"
+    assert "condition_code" in str(content["message"])
+    assert response.queries == []

@@ -8,7 +8,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
@@ -38,6 +38,12 @@ from app.agent.models import (
     AgentAskResponse,
     QueryEvidence,
 )
+from app.agent.query_skill import (
+    RecipeError,
+    compile_recipe,
+    get_query_skill as query_skill_data,
+    render_skill_brief,
+)
 from app.agent.sql_guard import MAX_SQL_LENGTH, SqlRejected
 from app.agent.sql_runner import QueryResult, run_sql_query
 from app.core.errors import AppError, DatabaseUnavailableError
@@ -52,7 +58,7 @@ AGENT_TIMEOUT_SECONDS = 60.0
 AGENT_MAX_TOKENS = 16384
 MAX_PRIVACY_REFUSALS = 3
 
-INSTRUCTIONS = """\
+_BASE_INSTRUCTIONS = """\
 You are the clinical data agent for the Mini Clinical Data Platform.
 Your only role is to answer questions about the data in this database with the
 `query_clinical_data` tool.
@@ -130,6 +136,8 @@ The platform refuses queries whose output includes a group smaller than its
 configured minimum. When that happens, broaden the grouping/filters and try
 again; do not state or guess the threshold.
 """
+
+INSTRUCTIONS = _BASE_INSTRUCTIONS + "\n\n" + render_skill_brief()
 
 
 class AgentUnavailableError(AppError):
@@ -325,6 +333,53 @@ class ClinicalAgentService:
         ) -> dict[str, object]:
             """Run one validated aggregate SQL query against the clinical database."""
             return await _run_tool(ctx.deps, sql)
+
+        @self._agent.tool
+        async def get_query_skill(
+            _ctx: RunContext[AgentDeps],
+            topic: Literal["all", "schema", "rules", "recipes", "examples"] = "all",
+        ) -> dict[str, object]:
+            """Return the query skill: table catalog, SQL rules, recipes, and examples."""
+            return query_skill_data(topic)
+
+        @self._agent.tool(sequential=True)
+        async def run_query_recipe(
+            ctx: RunContext[AgentDeps],
+            recipe: str,
+            breakdown_by: str = "none",
+            condition_code: str | None = None,
+            drug_name: str | None = None,
+            rxnorm_code: str | None = None,
+            metformin_only: bool | None = None,
+            loinc_code: str | None = None,
+            unit: str | None = None,
+            min_value: float | None = None,
+            max_value: float | None = None,
+        ) -> dict[str, object]:
+            """Run a deterministic aggregate recipe (preferred for common questions).
+
+            Recipes: patient_counts, condition_cohort (condition_code),
+            medication_cohort (drug_name/rxnorm_code/metformin_only),
+            lab_cohort (loinc_code, unit, min_value, max_value), and
+            first_metformin_hba1c (locked research cohort).
+            breakdown_by: none, gender, race, ethnicity, age_band.
+            """
+            try:
+                compiled = compile_recipe(
+                    recipe,
+                    breakdown_by=breakdown_by,
+                    condition_code=condition_code,
+                    drug_name=drug_name,
+                    rxnorm_code=rxnorm_code,
+                    metformin_only=metformin_only,
+                    loinc_code=loinc_code,
+                    unit=unit,
+                    min_value=min_value,
+                    max_value=max_value,
+                )
+            except RecipeError as exc:
+                return {"status": "error", "reason": "invalid_recipe", "message": str(exc)}
+            return await _run_tool(ctx.deps, compiled.sql)
 
     async def ask(self, request: AgentAskRequest) -> AgentAskResponse:
         """Run one question with bounded history and return answer plus evidence."""

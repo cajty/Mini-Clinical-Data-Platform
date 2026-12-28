@@ -23,7 +23,7 @@ api/app/
   privacy/                  HMAC pseudonyms, PHI allowlist, row hash, k-anonymity, audit, date shift
   ingestion/                CSV reader, DuckDB repo, pipeline, report, CLI
   query_api/                whitelisted aggregate, research, ingest/quality reports, router
-  agent/                    Pydantic AI clinical data agent + guarded aggregate SQL tool
+  agent/                    Pydantic AI clinical data agent, query skill/recipes, guarded SQL tool
   static/                   self-contained console UI (HTML/CSS/JS) served at /ui/
 db/schema/                  DuckDB DDL: clinical tables + ingest/audit tables
 scripts/                    pipeline.sh, api.sh, demo.sh, quality.sh, setup-dev.sh
@@ -160,8 +160,12 @@ Empty `MCDP_AGENT_MODEL` leaves the agent disabled while the rest of the API run
 
 How a question runs:
 
-1. The model receives a static schema and a bounded conversation history supplied by the browser.
-   It proposes DuckDB SQL and calls the `query_clinical_data` tool.
+1. The model receives a static schema, query-skill tool, deterministic recipe tools and bounded
+   conversation history from the browser. Common questions use `run_query_recipe` (patient
+   counts, condition/medication/lab cohorts, locked first-metformin/HbA1c cohort) with
+   `breakdown_by` set to none/gender/race/ethnicity/age_band. It can call `get_query_skill` for
+   the full table catalog, SQL rules and verified examples, or write guarded SQL with
+   `query_clinical_data`.
 2. `agent/sql_guard.py` parses the SQL (sqlglot) and accepts only one aggregate `SELECT` over
    the four clinical tables. Every output needs an alias and a top-level
    `COUNT(DISTINCT patients.patient_pseudo) AS patient_count`. All non-aggregate outputs must be

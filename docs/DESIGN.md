@@ -186,6 +186,13 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
 
 ## Clinical data agent (Pydantic AI)
 
+- **Query skill and recipes:** `agent/query_skill/skill.py` holds the table catalog, SQL rules
+  and verified example queries, exposed via the `get_query_skill(topic)` tool. `recipes.py`
+  compiles deterministic aggregate SQL for `patient_counts`, `condition_cohort`,
+  `medication_cohort`, `lab_cohort` and `first_metformin_hba1c`, with optional `breakdown_by`
+  (`none`, `gender`, `race`, `ethnicity`, `age_band`). Recipe output still passes through the
+  same SQL guard, k-anonymity check and audit. Recipes validate and quote filter values (codes,
+  units, drug names, numeric bounds); unknown recipes or parameters return safe tool errors.
 - **Scope:** one agent role, answering questions from the pseudonymized database. Model is chosen
   in `.env` via `MCDP_AGENT_MODEL` (`openai:`, `anthropic:`, `google:`/`google-gla:`, `deepseek:`);
   provider keys stay in the SDK-standard environment variables and are never stored in
