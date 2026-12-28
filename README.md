@@ -13,6 +13,19 @@ HTTP API, with minimum-group-size refusal and an audit trail.
 
 On the provided `data/coherent-clinical-data-csv` folder, the answer is **66**.
 
+## Quick run
+
+1. `cp .env.example .env` and edit it
+   — Copies default settings file. Change `MCDP_HMAC_KEY` to any local secret.
+2. `./scripts/setup-dev.sh`
+   — Creates `.venv` and installs all dependencies.
+3. `./scripts/pipeline.sh --data data/coherent-clinical-data-csv`
+   — Reads the CSVs and builds the DuckDB database file.
+4. `./scripts/api.sh`
+   — Starts the API server on `127.0.0.1:18080`. `Ctrl+C` stops it.
+5. Open <http://127.0.0.1:18080/ui/>
+   — Opens the console UI in your browser.
+
 ---
 
 ## Quick start
