@@ -16,6 +16,9 @@ ENV_NAMES = (
     "MCDP_RATE_LIMIT_PER_MINUTE",
     "MCDP_AGENT_MODEL",
     "MCDP_AGENT_RATE_LIMIT_PER_MINUTE",
+    "MCDP_WRENAI_URL",
+    "MCDP_WRENAI_PROJECT_ID",
+    "MCDP_WRENAI_API_KEY",
 )
 
 
@@ -54,6 +57,9 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.rate_limit_per_minute == 60
     assert settings.agent_model == ""
     assert settings.agent_rate_limit_per_minute == 10
+    assert settings.wrenai_url == ""
+    assert settings.wrenai_project_id == 0
+    assert settings.wrenai_api_key == ""
 
 
 def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -83,6 +89,33 @@ def test_secrets_are_not_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_invalid_settings_rejected(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        Settings(**kwargs)
+
+
+def test_wrenai_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MCDP_WRENAI_URL", "https://wren.example/api/v1/generate_sql")
+    monkeypatch.setenv("MCDP_WRENAI_PROJECT_ID", "42")
+    monkeypatch.setenv("MCDP_WRENAI_API_KEY", "wren-super-secret")
+
+    settings = Settings.from_env()
+    text = repr(settings)
+
+    assert settings.wrenai_url == "https://wren.example/api/v1/generate_sql"
+    assert settings.wrenai_project_id == 42
+    assert settings.wrenai_api_key == "wren-super-secret"
+    assert "wren-super-secret" not in text
+    assert "wrenai_api_key='[REDACTED]'" in text
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"wrenai_url": "ftp://wren.example", "wrenai_project_id": 1},
+        {"wrenai_url": "https://wren.example", "wrenai_project_id": 0},
+    ],
+)
+def test_invalid_wrenai_settings_rejected(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         Settings(**kwargs)
 

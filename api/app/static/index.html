@@ -297,9 +297,11 @@
             <div class="callout callout-warning callout-wide">
               <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
               <div>
-                <strong>External provider:</strong> your question, bounded follow-up context and aggregate query results
-                are sent to the model provider configured in <code>.env</code>. Never enter names, MRNs or other PHI. The
-                agent sees only aggregate rows that passed the k-anonymity gate; every SQL attempt is audited.
+                <strong>External providers:</strong> your question, bounded follow-up context and aggregate query results
+                are sent to the model provider configured in <code>.env</code>. If WrenAI fallback is enabled, the current
+                question is also sent to WrenAI to propose SQL; WrenAI receives no rows, history or results. Never enter
+                names, MRNs or other PHI. The agent sees only aggregate rows that passed the k-anonymity gate; every SQL
+                attempt is audited.
               </div>
             </div>
 

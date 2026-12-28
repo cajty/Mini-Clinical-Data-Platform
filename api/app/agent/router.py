@@ -17,6 +17,7 @@ from app.agent.service import (
     AgentUnavailableError,
     ClinicalAgentService,
 )
+from app.agent.wrenai import WrenAIClient
 from app.privacy.audit import record_query_audit
 from app.privacy.rate_limit import ClientRateLimiter, client_key
 
@@ -54,10 +55,18 @@ def _get_service(request: Request) -> ClinicalAgentService:
         service = getattr(request.app.state, "agent_service", None)
         if service is None:
             try:
+                wrenai_client = None
+                if settings.wrenai_url:
+                    wrenai_client = WrenAIClient(
+                        url=settings.wrenai_url,
+                        project_id=settings.wrenai_project_id,
+                        api_key=settings.wrenai_api_key,
+                    )
                 service = ClinicalAgentService(
                     db_path=settings.db_path,
                     min_group_size=settings.min_group_size,
                     model_name=settings.agent_model,
+                    wrenai_client=wrenai_client,
                 )
             except Exception as exc:
                 raise AgentUnavailableError("agent provider is not configured") from exc

@@ -52,6 +52,13 @@ class Settings:
     agent_rate_limit_per_minute: int = field(
         default_factory=lambda: _env_int("MCDP_AGENT_RATE_LIMIT_PER_MINUTE", 10)
     )
+    wrenai_url: str = field(default_factory=lambda: _env("MCDP_WRENAI_URL").strip())
+    wrenai_project_id: int = field(
+        default_factory=lambda: int(_env("MCDP_WRENAI_PROJECT_ID").strip() or "0")
+    )
+    wrenai_api_key: str = field(
+        default_factory=lambda: _env("MCDP_WRENAI_API_KEY"), repr=False
+    )
 
     def __post_init__(self) -> None:
         if not 1 <= self.public_port <= 65535:
@@ -64,6 +71,11 @@ class Settings:
             raise ValueError("MCDP_AGENT_RATE_LIMIT_PER_MINUTE must be at least 1")
         if not str(self.db_path).strip():
             raise ValueError("MCDP_DB_PATH must not be empty")
+        if self.wrenai_url:
+            if not self.wrenai_url.startswith(("http://", "https://")):
+                raise ValueError("MCDP_WRENAI_URL must be an http(s) URL")
+            if self.wrenai_project_id < 1:
+                raise ValueError("MCDP_WRENAI_PROJECT_ID must be a positive integer")
         object.__setattr__(self, "agent_model", _validate_agent_model(self.agent_model))
 
     @classmethod
@@ -77,5 +89,8 @@ class Settings:
             f"hmac_key={key!r}, min_group_size={self.min_group_size!r}, "
             f"rate_limit_per_minute={self.rate_limit_per_minute!r}, "
             f"agent_model={self.agent_model!r}, "
-            f"agent_rate_limit_per_minute={self.agent_rate_limit_per_minute!r})"
+            f"agent_rate_limit_per_minute={self.agent_rate_limit_per_minute!r}, "
+            f"wrenai_url={self.wrenai_url!r}, "
+            f"wrenai_project_id={self.wrenai_project_id!r}, "
+            f"wrenai_api_key={('[REDACTED]' if self.wrenai_api_key else '')!r})"
         )

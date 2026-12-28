@@ -49,6 +49,7 @@ from app.agent.query_skill import (
 )
 from app.agent.sql_guard import MAX_SQL_LENGTH, SqlRejected
 from app.agent.sql_runner import QueryResult, run_sql_query
+from app.agent.wrenai import WrenAIClient, WrenAIError
 from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import get_logger
 
@@ -145,6 +146,16 @@ again; do not state or guess the threshold.
 """
 
 INSTRUCTIONS = _BASE_INSTRUCTIONS + "\n\n" + render_skill_brief()
+
+_WRENAI_NOTE = (
+    "\n\nOptional WrenAI fallback (configured): query_with_wren(question) sends only "
+    "that question to WrenAI's SQL generator, then runs the returned DuckDB SQL through "
+    "the same sql_guard, k-anonymity check, audit and read-only runner. Use it only when "
+    "run_query_recipe, query_aggregate and get_query_skill cannot express the question, "
+    "and before relying on raw query_clinical_data. WrenAI never executes SQL and never "
+    "receives database rows or query results. Never include patient identifiers or raw "
+    "records in the question."
+)
 
 
 class AgentUnavailableError(AppError):
@@ -324,13 +335,16 @@ class ClinicalAgentService:
         min_group_size: int,
         model_name: str,
         model: Model | None = None,
+        wrenai_client: WrenAIClient | None = None,
     ) -> None:
         self.model_name = model_name
+        self._wrenai = wrenai_client
         model_spec: Model | str = model or _normalise_model_name(model_name)
+        instructions = INSTRUCTIONS + (_WRENAI_NOTE if wrenai_client is not None else "")
         self._agent: Agent[AgentDeps, str] = Agent(
             model=model_spec,
             deps_type=AgentDeps,
-            instructions=INSTRUCTIONS,
+            instructions=instructions,
             model_settings=ModelSettings(max_tokens=AGENT_MAX_TOKENS),
             retries=2,
         )
@@ -393,6 +407,25 @@ class ClinicalAgentService:
         ) -> dict[str, object]:
             """Return the query skill: table catalog, SQL rules, recipes, spec guide, examples."""
             return query_skill_data(topic)
+
+        if self._wrenai is not None:
+            @self._agent.tool(sequential=True)
+            async def query_with_wren(
+                ctx: RunContext[AgentDeps],
+                question: Annotated[str, Field(min_length=1, max_length=2000)],
+            ) -> dict[str, object]:
+                """Fallback: ask WrenAI for DuckDB SQL, then run it through the privacy guard.
+
+                Sends only this self-contained question to WrenAI (no rows, results,
+                schema dump or history). Returned SQL still passes sql_guard,
+                k-anonymity, audit and the read-only runner. Use after recipes and
+                query_aggregate cannot express the question.
+                """
+                try:
+                    sql = await asyncio.to_thread(self._wrenai.generate_sql, question)
+                except WrenAIError as exc:
+                    return {"status": "error", "reason": "wrenai_error", "message": str(exc)}
+                return await _run_tool(ctx.deps, sql)
 
         @self._agent.tool(sequential=True)
         async def run_query_recipe(

@@ -167,7 +167,9 @@ How a question runs:
    condition/medication/lab cohorts, locked first-metformin/HbA1c cohort, with `breakdown_by`
    none/gender/race/ethnicity/age_band). `get_query_skill(topic)` returns the table catalog, SQL
    rules, recipes, structured-spec guide and verified examples. Guarded raw SQL through
-   `query_clinical_data` is the fallback for OR logic, custom joins or anti-joins.
+   `query_clinical_data` is the fallback for OR logic, custom joins or anti-joins. If WrenAI is
+   configured, `query_with_wren(question)` can generate fallback SQL; that SQL still runs through
+   the same guard, k-anonymity check, audit and read-only runner.
 2. `agent/sql_guard.py` parses the SQL (sqlglot) and accepts only one aggregate `SELECT` over
    the four clinical tables. Every output needs an alias and a top-level
    `COUNT(DISTINCT patients.patient_pseudo) AS patient_count`. All non-aggregate outputs must be
@@ -183,6 +185,13 @@ How a question runs:
 4. The API returns the model's answer plus server-captured evidence: SQL attempted, status, and
    allowed columns/rows. Refused attempts contain a generic reason and no numbers. Evidence is
    never derived from what the model claims it ran.
+
+Optional WrenAI SQL fallback: set `MCDP_WRENAI_URL` (WrenAI Cloud generate_sql endpoint),
+`MCDP_WRENAI_PROJECT_ID` and `MCDP_WRENAI_API_KEY`. The WrenAI project should contain only the
+schema/semantic model, ideally against a schema-only DuckDB source. The API sends only the
+current question, project id and dialect flag; it never sends rows, query results, history or
+audit data to WrenAI. WrenAI returns proposed DuckDB SQL and never executes it; the API then
+runs it through `sql_guard` → k-anonymity → audit. Leave `MCDP_WRENAI_URL` empty to disable.
 
 Privacy limits: this is aggregate-only k-anonymity for group membership, not differential
 privacy. `SUM`/`AVG` on a group of at least the configured minimum can still reveal information

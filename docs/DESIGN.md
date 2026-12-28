@@ -196,7 +196,11 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
   `first_metformin_hba1c`. Structured and recipe SQL both pass through the same guard,
   k-anonymity check and audit; filter values are type-checked and quoted. Unknown fields,
   operators, dimensions or parameters return safe tool errors. Raw SQL remains a guarded
-  fallback for OR logic, custom joins and anti-joins.
+  fallback for OR logic, custom joins and anti-joins. Optional WrenAI (Cloud `generate_sql`)
+  is a SQL-proposal sidecar only: `agent/wrenai.py` sends projectId/question/returnSqlDialect,
+  receives proposed DuckDB SQL, and passes it through the same guard/runner/audit. WrenAI has no
+  DB credentials in this app, receives no rows/results/history, and never executes SQL; its
+  output is treated as untrusted model text. Disabled when `MCDP_WRENAI_URL` is empty.
 - **Scope:** one agent role, answering questions from the pseudonymized database. Model is chosen
   in `.env` via `MCDP_AGENT_MODEL` (`openai:`, `anthropic:`, `google:`/`google-gla:`, `deepseek:`);
   provider keys stay in the SDK-standard environment variables and are never stored in
