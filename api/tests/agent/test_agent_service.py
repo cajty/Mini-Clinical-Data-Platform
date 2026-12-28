@@ -109,6 +109,8 @@ def test_refusal_observation_has_no_counts(agent_db: Path) -> None:
     assert "rows" not in content
     assert "2" not in str(content)
     assert "3" not in str(content)
+    assert "zero" in str(content).lower()
+    assert "not reportable" in str(content).lower()
     assert response.queries[0].status == "refused"
     assert response.queries[0].reason == "privacy_refusal"
     assert response.queries[0].rows is None

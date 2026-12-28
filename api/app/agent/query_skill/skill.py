@@ -74,7 +74,7 @@ RULES: tuple[str, ...] = (
     "Never output or group raw dates or pseudonyms. Date filters are allowed; date output/grouping uses at most year/quarter/month buckets via YEAR, QUARTER, MONTH, date_trunc, date_part, extract, or date_diff.",
     "HAVING may repeat grouped/aggregate expressions but cannot use output aliases or the patient count. ORDER BY uses output aliases/positions; LIMIT is a non-negative integer.",
     "No schema prefixes, table functions, file/network functions, DDL/DML, PRAGMA, ATTACH, COPY, or extension calls.",
-    "If a query is refused for privacy, broaden the grouping or cohort. Never guess the threshold or a suppressed number.",
+    "A privacy refusal means the value is not reportable: it may be zero or below the minimum group size. Do not assert patients exist, call the group too small as a fact, or guess a number; broaden the aggregate or state that it is not reportable.",
 )
 
 EXAMPLES: tuple[dict[str, str], ...] = (

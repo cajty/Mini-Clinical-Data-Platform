@@ -484,7 +484,7 @@ function agentEl(tag, className, text) {
 
 function agentReasonText(reason) {
   const reasons = {
-    privacy_refusal: "At least one group was too small to report safely",
+    privacy_refusal: "Not reportable: zero or below the minimum group size",
     invalid_sql: "SQL rejected by the privacy guard",
     row_limit: "Too many result rows",
     timeout: "Query timed out",

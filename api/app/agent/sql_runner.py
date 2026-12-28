@@ -129,7 +129,7 @@ def _check_patient_counts(
             enforce_min_group([value], min_group_size)
         except PrivacyRefusalError as exc:
             raise SqlRejected(
-                "result included a group too small to report safely",
+                "result is not reportable: it may be zero or below the minimum group size",
                 code="privacy_refusal",
             ) from exc
 
