@@ -625,11 +625,14 @@ function agentErrorText(result) {
   if (result.status === 0) return result.error || "Network error — is the API running?";
   if (result.status === 429) return "Rate limit reached. Wait a minute before asking again.";
   if (result.status === 422) return "Question or history is too long. Shorten it and try again.";
+  const detail = result.body && typeof result.body.detail === "string" ? result.body.detail : "";
   if (result.status === 503) {
-    return "Agent unavailable. Check MCDP_AGENT_MODEL and the provider API key in .env.";
+    return detail
+      ? `${detail}. Check MCDP_AGENT_MODEL and the provider API key in .env.`
+      : "Agent unavailable. Check MCDP_AGENT_MODEL and the provider API key in .env.";
   }
   if (result.status === 502) {
-    return "The model provider request failed. Try again or check the provider configuration.";
+    return detail ? `Model provider error: ${detail}.` : "The model provider request failed. Try again.";
   }
   return `Agent request failed (${result.status}).`;
 }

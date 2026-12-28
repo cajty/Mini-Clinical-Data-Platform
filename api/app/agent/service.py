@@ -18,6 +18,13 @@ from pydantic_ai import Agent, RunContext, UsageLimits
 from pydantic_ai.exceptions import (
     AgentRunError,
     ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelOverloadedError,
+    ModelQuotaExceededError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+    ModelUnavailableError,
     OutputTokenLimitExceeded,
     UsageLimitExceeded,
     UserError,
@@ -42,7 +49,8 @@ AGENT_PROVIDER_PREFIX_ALIASES = {"google-gla": "google"}
 AGENT_MAX_REQUESTS = 16
 AGENT_MAX_TOOL_CALLS = 14
 AGENT_TIMEOUT_SECONDS = 60.0
-AGENT_MAX_TOKENS = 8192
+AGENT_MAX_TOKENS = 16384
+MAX_PRIVACY_REFUSALS = 3
 
 INSTRUCTIONS = """\
 You are the clinical data agent for the Mini Clinical Data Platform.
@@ -146,6 +154,7 @@ class AgentDeps:
     min_group_size: int
     evidence: list[QueryEvidence] = field(default_factory=list)
     backend_failed: bool = False
+    privacy_refusals: int = 0
 
 
 def _normalise_model_name(model_name: str) -> str:
@@ -184,7 +193,16 @@ def _record_refusal(deps: AgentDeps, sql: str, error: SqlRejected) -> dict[str, 
     deps.evidence.append(
         QueryEvidence(sql=sql, status="refused", reason=error.code)
     )
-    return {"status": "refused", "reason": error.code, "message": error.message}
+    message = error.message
+    if error.code == "privacy_refusal":
+        deps.privacy_refusals += 1
+        if deps.privacy_refusals >= MAX_PRIVACY_REFUSALS:
+            message += (
+                ". Privacy refusal limit reached for this question: do not call the tool "
+                "again. Explain that the requested breakdown cannot be reported safely "
+                "and suggest a broader aggregate."
+            )
+    return {"status": "refused", "reason": error.code, "message": message}
 
 
 def _record_success(deps: AgentDeps, sql: str, result: QueryResult) -> dict[str, object]:
@@ -202,6 +220,15 @@ def _record_success(deps: AgentDeps, sql: str, result: QueryResult) -> dict[str,
 
 
 async def _run_tool(deps: AgentDeps, sql: str) -> dict[str, object]:
+    if deps.privacy_refusals >= MAX_PRIVACY_REFUSALS:
+        return {
+            "status": "refused",
+            "reason": "retry_limit",
+            "message": (
+                "Privacy refusal limit reached for this question. Do not call the tool "
+                "again; explain that the requested breakdown cannot be reported safely."
+            ),
+        }
     try:
         result = await asyncio.to_thread(
             run_sql_query, deps.db_path, sql, deps.min_group_size
@@ -212,6 +239,58 @@ async def _run_tool(deps: AgentDeps, sql: str) -> dict[str, object]:
         deps.backend_failed = True
         return {"status": "error", "message": "database is unavailable"}
     return _record_success(deps, sql, result)
+
+
+_FAILURE_MAP: tuple[
+    tuple[object, str, type[AppError], str], ...
+] = (
+    (UsageLimitExceeded, "limit", AgentProviderError, "agent exceeded its request limits"),
+    (
+        OutputTokenLimitExceeded,
+        "token_limit",
+        AgentProviderError,
+        "agent provider output token limit exceeded",
+    ),
+    (
+        ModelAuthenticationError,
+        "auth_error",
+        AgentProviderError,
+        "agent provider authentication failed; check the provider API key",
+    ),
+    (
+        (
+            ModelRateLimitError,
+            ModelQuotaExceededError,
+            ModelOverloadedError,
+            ModelUnavailableError,
+        ),
+        "provider_busy",
+        AgentProviderError,
+        "agent provider is rate limited or busy; wait and retry",
+    ),
+    (
+        (ModelTimeoutError, ModelConnectionError),
+        "provider_timeout",
+        AgentProviderError,
+        "agent provider connection failed or timed out; retry",
+    ),
+    (ModelAPIError, "provider_error", AgentProviderError, "agent provider request failed"),
+    (AgentRunError, "provider_error", AgentProviderError, "agent provider request failed"),
+    (
+        (UserError, OSError),
+        "unavailable",
+        AgentUnavailableError,
+        "agent provider is not configured",
+    ),
+    (TimeoutError, "timeout", AgentProviderError, "agent request timed out"),
+)
+
+
+def _classify_failure(exc: Exception) -> tuple[str, type[AppError], str]:
+    for exc_type, outcome, error_cls, message in _FAILURE_MAP:
+        if isinstance(exc, exc_type):  # type: ignore[arg-type]
+            return outcome, error_cls, message
+    return "provider_error", AgentProviderError, "agent provider request failed"
 
 
 class ClinicalAgentService:
@@ -258,27 +337,13 @@ class ClinicalAgentService:
         try:
             result = await self._run_agent(prompt, deps)
             answer = _bounded_answer(result.output)
-        except (AgentProviderError, AgentUnavailableError):
-            self._log_outcome("error", deps, started)
+        except (AgentProviderError, AgentUnavailableError) as exc:
+            self._log_outcome("error", deps, started, type(exc).__name__)
             raise
-        except UsageLimitExceeded as exc:
-            self._log_outcome("limit", deps, started)
-            raise AgentProviderError("agent exceeded its request limits") from exc
-        except OutputTokenLimitExceeded as exc:
-            self._log_outcome("token_limit", deps, started)
-            raise AgentProviderError("agent provider output token limit exceeded") from exc
-        except (ModelAPIError, AgentRunError) as exc:
-            self._log_outcome("provider_error", deps, started)
-            raise AgentProviderError("agent provider request failed") from exc
-        except (UserError, OSError) as exc:
-            self._log_outcome("unavailable", deps, started)
-            raise AgentUnavailableError("agent provider is not configured") from exc
-        except TimeoutError as exc:
-            self._log_outcome("timeout", deps, started)
-            raise AgentProviderError("agent request timed out") from exc
         except Exception as exc:
-            self._log_outcome("provider_error", deps, started)
-            raise AgentProviderError("agent provider request failed") from exc
+            outcome, error_cls, message = _classify_failure(exc)
+            self._log_outcome(outcome, deps, started, type(exc).__name__)
+            raise error_cls(message) from exc
         if deps.backend_failed:
             self._log_outcome("database_unavailable", deps, started)
             raise AgentUnavailableError("database is not available")
@@ -294,11 +359,17 @@ class ClinicalAgentService:
             return await self._agent.run(prompt, deps=deps, usage_limits=limits)
 
     def _log_outcome(
-        self, outcome: str, deps: AgentDeps, started: float
+        self,
+        outcome: str,
+        deps: AgentDeps,
+        started: float,
+        error_type: str | None = None,
     ) -> None:
-        logger.info(
-            "agent request",
-            outcome=outcome,
-            tool_calls=len(deps.evidence),
-            duration_ms=round((time.monotonic() - started) * 1000),
-        )
+        fields: dict[str, object] = {
+            "outcome": outcome,
+            "tool_calls": len(deps.evidence),
+            "duration_ms": round((time.monotonic() - started) * 1000),
+        }
+        if error_type:
+            fields["error_type"] = error_type
+        logger.info("agent request", **fields)

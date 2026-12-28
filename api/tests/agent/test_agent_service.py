@@ -223,3 +223,25 @@ def test_google_gla_alias_is_normalised() -> None:
 
     assert _normalise_model_name("google-gla:gemini-2.5-flash") == "google:gemini-2.5-flash"
     assert _normalise_model_name("openai:gpt-4.1-mini") == "openai:gpt-4.1-mini"
+
+
+def test_privacy_refusal_retry_cap(agent_db: Path) -> None:
+    seen: dict[str, object] = {}
+
+    def scripted(messages: object, _info: object) -> ModelResponse:
+        returned = _tool_return(messages)  # type: ignore[arg-type]
+        if returned is None:
+            return _tool_call(SMALL_SQL)
+        content = getattr(returned, "content", {})
+        if isinstance(content, dict) and content.get("reason") == "retry_limit":
+            seen["blocked"] = content
+            return _text("That breakdown cannot be reported safely.")
+        return _tool_call(SMALL_SQL)
+
+    response = _ask(_service(agent_db, scripted))
+    blocked = seen["blocked"]
+    assert isinstance(blocked, dict)
+    assert blocked["status"] == "refused"
+    assert response.answer == "That breakdown cannot be reported safely."
+    assert len(response.queries) == 3
+    assert all(item.reason == "privacy_refusal" for item in response.queries)
