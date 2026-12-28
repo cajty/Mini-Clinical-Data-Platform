@@ -6,18 +6,11 @@ import math
 import re
 from dataclasses import dataclass
 
-BREAKDOWNS = ("none", "gender", "race", "ethnicity", "age_band")
+from app.agent.query_skill.common import AGE_BAND_SQL, BREAKDOWNS
+
 _CODE_RE = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
 _UNIT_RE = re.compile(r"^\S{1,32}$")
 _DRUG_RE = re.compile(r"^[a-z0-9][a-z0-9 .,()/+%-]{0,63}$")
-
-_AGE_BAND_SQL = (
-    "CASE WHEN date_diff('year', p.birth_date, CURRENT_DATE) IS NULL THEN 'Unknown' "
-    "WHEN date_diff('year', p.birth_date, CURRENT_DATE) < 18 THEN 'Under 18' "
-    "WHEN date_diff('year', p.birth_date, CURRENT_DATE) < 40 THEN '18-39' "
-    "WHEN date_diff('year', p.birth_date, CURRENT_DATE) < 65 THEN '40-64' "
-    "ELSE '65+' END"
-)
 
 _RECIPE_CATALOG: tuple[dict[str, object], ...] = (
     {
@@ -99,7 +92,7 @@ def _select_parts(breakdown: str) -> tuple[list[str], str]:
         return [], ""
     if breakdown in {"gender", "race", "ethnicity"}:
         return [f"p.{breakdown} AS {breakdown}"], "GROUP BY 1"
-    return [f"{_AGE_BAND_SQL} AS age_band"], "GROUP BY 1"
+    return [f"{AGE_BAND_SQL} AS age_band"], "GROUP BY 1"
 
 
 def _assemble(

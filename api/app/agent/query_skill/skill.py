@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from app.agent.query_skill.recipes import BREAKDOWNS, recipe_catalog
+from app.agent.query_skill.common import AGE_BAND_SQL, BREAKDOWNS
+from app.agent.query_skill.recipes import recipe_catalog
+from app.agent.query_skill.structured import aggregate_guide
 
 PURPOSE = (
     "Schema, SQL contract, deterministic recipes, and verified example queries "
@@ -142,6 +144,7 @@ def _sections() -> dict[str, object]:
         "schema": {"tables": TABLES, "breakdowns": list(BREAKDOWNS)},
         "rules": list(RULES),
         "recipes": recipe_catalog(),
+        "structured_aggregate": aggregate_guide(),
         "examples": list(EXAMPLES),
     }
 
@@ -153,24 +156,34 @@ def get_query_skill(topic: str = "all") -> dict[str, object]:
     if key == "all":
         return {"purpose": PURPOSE, **sections}
     if key not in sections:
-        raise ValueError("topic must be one of: all, schema, rules, recipes, examples")
+        raise ValueError(
+            "topic must be one of: all, schema, rules, recipes, structured_aggregate, examples"
+        )
     return {"topic": key, "content": sections[key]}
 
 
 def render_skill_brief() -> str:
     """Short prompt block telling the agent which skill tools to use."""
     names = ", ".join(item["name"] for item in recipe_catalog())
-    topics = ", ".join(["all", "schema", "rules", "recipes", "examples"])
+    topics = ", ".join(
+        ["all", "schema", "rules", "recipes", "structured_aggregate", "examples"]
+    )
     return (
-        "Query skill tools:\n"
-        "- run_query_recipe: deterministic aggregate SQL recipes for common questions. "
-        "Use it first when a recipe matches. Recipes: "
+        "Query tools, in default order:\n"
+        "- run_query_recipe: deterministic aggregate recipes for matching common cohorts. "
+        "Recipes: "
         + names
         + ". Breakdowns: "
         + ", ".join(BREAKDOWNS)
         + ".\n"
-        "- get_query_skill(topic): full table catalog, SQL rules, recipe details, and "
-        "verified examples. Topics: "
+        "- query_aggregate(spec): DEFAULT for normal count/average/sum questions, filters, "
+        "demographic or fact breakdowns, date buckets, and limits. It takes a structured "
+        "QueryAggregateSpec; never hand-write SQL for a question it can express.\n"
+        "- query_clinical_data(sql): guarded raw SQL fallback only when recipes and "
+        "query_aggregate cannot express the question (for example OR logic, custom joins, "
+        "or anti-joins).\n"
+        "- get_query_skill(topic): full table catalog, SQL rules, recipes, structured "
+        "aggregate field reference, and verified examples. Topics: "
         + topics
         + "."
     )

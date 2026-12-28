@@ -160,12 +160,14 @@ Empty `MCDP_AGENT_MODEL` leaves the agent disabled while the rest of the API run
 
 How a question runs:
 
-1. The model receives a static schema, query-skill tool, deterministic recipe tools and bounded
-   conversation history from the browser. Common questions use `run_query_recipe` (patient
-   counts, condition/medication/lab cohorts, locked first-metformin/HbA1c cohort) with
-   `breakdown_by` set to none/gender/race/ethnicity/age_band. It can call `get_query_skill` for
-   the full table catalog, SQL rules and verified examples, or write guarded SQL with
-   `query_clinical_data`.
+1. The model receives a static schema, query-skill tools and bounded conversation history from
+   the browser. Its **default** tool is `query_aggregate(spec)`: a structured object (base
+   table, metric, group-by dimensions, ANDed filters, date bucket, limit) compiled to
+   parameter-safe SQL by the backend. Named cohorts use `run_query_recipe` (patient counts,
+   condition/medication/lab cohorts, locked first-metformin/HbA1c cohort, with `breakdown_by`
+   none/gender/race/ethnicity/age_band). `get_query_skill(topic)` returns the table catalog, SQL
+   rules, recipes, structured-spec guide and verified examples. Guarded raw SQL through
+   `query_clinical_data` is the fallback for OR logic, custom joins or anti-joins.
 2. `agent/sql_guard.py` parses the SQL (sqlglot) and accepts only one aggregate `SELECT` over
    the four clinical tables. Every output needs an alias and a top-level
    `COUNT(DISTINCT patients.patient_pseudo) AS patient_count`. All non-aggregate outputs must be

@@ -186,13 +186,17 @@ row is written to `ingest_issues` with file, 1-based data row number, rule, stat
 
 ## Clinical data agent (Pydantic AI)
 
-- **Query skill and recipes:** `agent/query_skill/skill.py` holds the table catalog, SQL rules
-  and verified example queries, exposed via the `get_query_skill(topic)` tool. `recipes.py`
-  compiles deterministic aggregate SQL for `patient_counts`, `condition_cohort`,
-  `medication_cohort`, `lab_cohort` and `first_metformin_hba1c`, with optional `breakdown_by`
-  (`none`, `gender`, `race`, `ethnicity`, `age_band`). Recipe output still passes through the
-  same SQL guard, k-anonymity check and audit. Recipes validate and quote filter values (codes,
-  units, drug names, numeric bounds); unknown recipes or parameters return safe tool errors.
+- **Query skill, structured builder and recipes:** `agent/query_skill/skill.py` holds the table
+  catalog, SQL rules and verified example queries, exposed via `get_query_skill(topic)`.
+  `structured.py` implements the default `query_aggregate(spec)` tool: a Pydantic
+  `QueryAggregateSpec` selects a base table, metric (`patient_count`, `row_count`, `avg`,
+  `sum`), whitelisted dimensions, ANDed typed filters, optional year/quarter/month date bucket
+  and row limit. The model never supplies SQL for this path. `recipes.py` compiles deterministic
+  SQL for `patient_counts`, `condition_cohort`, `medication_cohort`, `lab_cohort` and
+  `first_metformin_hba1c`. Structured and recipe SQL both pass through the same guard,
+  k-anonymity check and audit; filter values are type-checked and quoted. Unknown fields,
+  operators, dimensions or parameters return safe tool errors. Raw SQL remains a guarded
+  fallback for OR logic, custom joins and anti-joins.
 - **Scope:** one agent role, answering questions from the pseudonymized database. Model is chosen
   in `.env` via `MCDP_AGENT_MODEL` (`openai:`, `anthropic:`, `google:`/`google-gla:`, `deepseek:`);
   provider keys stay in the SDK-standard environment variables and are never stored in

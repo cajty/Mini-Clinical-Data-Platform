@@ -39,7 +39,10 @@ from app.agent.models import (
     QueryEvidence,
 )
 from app.agent.query_skill import (
+    QueryAggregateSpec,
+    QuerySpecError,
     RecipeError,
+    compile_aggregate,
     compile_recipe,
     get_query_skill as query_skill_data,
     render_skill_brief,
@@ -327,19 +330,58 @@ class ClinicalAgentService:
 
     def _register_tool(self) -> None:
         @self._agent.tool(sequential=True)
+        async def query_aggregate(
+            ctx: RunContext[AgentDeps],
+            spec: QueryAggregateSpec,
+        ) -> dict[str, object]:
+            """Structured aggregate builder — DEFAULT for normal data questions.
+
+            Supplies a QueryAggregateSpec object; the backend writes safe SQL and
+            returns k-checked rows. Use this before raw SQL.
+
+            base: patients | conditions | medications | observations.
+            metric: patient_count (default) | row_count | avg | sum.
+            value_column: required for avg/sum. medications: is_metformin;
+              observations: value_num.
+            group_by: up to 3 dimensions. All bases allow gender, race, ethnicity,
+              age_band. conditions also allows condition_code, condition_description;
+              medications allows drug_name, rxnorm_code, is_metformin;
+              observations allows loinc_code, observation_description, unit, value_text.
+            filters: ANDed list of {field, op, value}; op is eq (default), ne, gt,
+              gte, lt, lte, in. Fields: patient gender/race/ethnicity/birth_date plus
+              the base's fields: conditions condition_code/condition_description/
+              start_date/stop_date; medications drug_name/rxnorm_code/is_metformin/
+              start_date/stop_date; observations loinc_code/observation_description/
+              unit/value_num/value_text/obs_date. Comparisons gt/gte/lt/lte need a
+              numeric or date field; in takes 1-20 text/number values.
+            date_bucket: none (default) | year | quarter | month for the base fact
+              start/observation date (not patients).
+            limit: 1-200 (default 100). Results are ordered by patient_count desc.
+
+            For OR logic, custom joins, or anti-joins use query_clinical_data.
+            """
+            try:
+                sql = compile_aggregate(spec)
+            except QuerySpecError as exc:
+                return {"status": "error", "reason": "invalid_query_spec", "message": str(exc)}
+            return await _run_tool(ctx.deps, sql)
+
+        @self._agent.tool(sequential=True)
         async def query_clinical_data(
             ctx: RunContext[AgentDeps],
             sql: Annotated[str, Field(max_length=MAX_SQL_LENGTH)],
         ) -> dict[str, object]:
-            """Run one validated aggregate SQL query against the clinical database."""
+            """Fallback only: run one validated aggregate SQL query (no structured equivalent)."""
             return await _run_tool(ctx.deps, sql)
 
         @self._agent.tool
         async def get_query_skill(
             _ctx: RunContext[AgentDeps],
-            topic: Literal["all", "schema", "rules", "recipes", "examples"] = "all",
+            topic: Literal[
+                "all", "schema", "rules", "recipes", "structured_aggregate", "examples"
+            ] = "all",
         ) -> dict[str, object]:
-            """Return the query skill: table catalog, SQL rules, recipes, and examples."""
+            """Return the query skill: table catalog, SQL rules, recipes, spec guide, examples."""
             return query_skill_data(topic)
 
         @self._agent.tool(sequential=True)
