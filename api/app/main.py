@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
+from app.agent.router import router as agent_router
 from app.config import Settings
 from app.query_api.router import lifespan, register_error_handlers, router
 
@@ -19,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = settings or Settings.from_env()
     register_error_handlers(application)
     application.include_router(router)
+    application.include_router(agent_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:

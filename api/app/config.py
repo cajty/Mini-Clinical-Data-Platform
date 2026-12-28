@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_DB_PATH = "data/mcdp.duckdb"
+AGENT_MODEL_PREFIXES = ("openai", "anthropic", "google", "google-gla", "deepseek")
 
 
 def _env(name: str, default: str = "") -> str:
@@ -15,6 +16,25 @@ def _env(name: str, default: str = "") -> str:
 
 def _env_int(name: str, default: int) -> int:
     return int(os.environ.get(name, str(default)))
+
+
+def _validate_agent_model(value: str) -> str:
+    """Accept only ``provider:model`` strings for the four supported providers."""
+    text = value.strip()
+    if not text:
+        return ""
+    provider, separator, model_name = text.partition(":")
+    if (
+        not separator
+        or provider not in AGENT_MODEL_PREFIXES
+        or not model_name
+        or any(char.isspace() for char in text)
+    ):
+        raise ValueError(
+            "MCDP_AGENT_MODEL must be provider:model using openai, anthropic, "
+            "google, google-gla, or deepseek"
+        )
+    return text
 
 
 @dataclass(frozen=True)
@@ -28,6 +48,10 @@ class Settings:
     rate_limit_per_minute: int = field(
         default_factory=lambda: _env_int("MCDP_RATE_LIMIT_PER_MINUTE", 60)
     )
+    agent_model: str = field(default_factory=lambda: _env("MCDP_AGENT_MODEL"))
+    agent_rate_limit_per_minute: int = field(
+        default_factory=lambda: _env_int("MCDP_AGENT_RATE_LIMIT_PER_MINUTE", 10)
+    )
 
     def __post_init__(self) -> None:
         if not 1 <= self.public_port <= 65535:
@@ -36,8 +60,11 @@ class Settings:
             raise ValueError("MCDP_MIN_GROUP_SIZE must be at least 1")
         if self.rate_limit_per_minute < 1:
             raise ValueError("MCDP_RATE_LIMIT_PER_MINUTE must be at least 1")
+        if self.agent_rate_limit_per_minute < 1:
+            raise ValueError("MCDP_AGENT_RATE_LIMIT_PER_MINUTE must be at least 1")
         if not str(self.db_path).strip():
             raise ValueError("MCDP_DB_PATH must not be empty")
+        object.__setattr__(self, "agent_model", _validate_agent_model(self.agent_model))
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -48,5 +75,7 @@ class Settings:
         return (
             f"Settings(public_port={self.public_port!r}, db_path={self.db_path!r}, "
             f"hmac_key={key!r}, min_group_size={self.min_group_size!r}, "
-            f"rate_limit_per_minute={self.rate_limit_per_minute!r})"
+            f"rate_limit_per_minute={self.rate_limit_per_minute!r}, "
+            f"agent_model={self.agent_model!r}, "
+            f"agent_rate_limit_per_minute={self.agent_rate_limit_per_minute!r})"
         )

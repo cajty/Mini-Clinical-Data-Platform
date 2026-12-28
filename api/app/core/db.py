@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import fcntl
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -35,16 +35,24 @@ def connect_read_only(
     *,
     memory_limit: str = DEFAULT_MEMORY_LIMIT,
     threads: int = DEFAULT_THREADS,
+    extra_config: Mapping[str, object] | None = None,
 ) -> duckdb.DuckDBPyConnection:
-    """Open an existing database read-only; never creates a file."""
+    """Open an existing database read-only; never creates a file.
+
+    ``extra_config`` lets a caller add DuckDB settings (for example disabled
+    external access) on top of the shared resource limits.
+    """
     path = Path(db_path)
     if not path.is_file():
         raise DatabaseUnavailableError("database file is not available")
+    config = _connection_config(memory_limit, threads)
+    if extra_config:
+        config.update(extra_config)
     try:
         return duckdb.connect(
             str(path),
             read_only=True,
-            config=_connection_config(memory_limit, threads),
+            config=config,
         )
     except (duckdb.Error, OSError) as exc:
         raise DatabaseUnavailableError("database file could not be opened read-only") from exc
